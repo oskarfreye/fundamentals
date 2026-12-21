@@ -17,8 +17,8 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`, `BTreeMap`, sets, heap)
    is part of a public type. A type derives fewer of them only where the compiler takes no lawful derive, such as for a
    type that holds an `f64`, or where the derived impl would be wrong for the type, such as the order of a type that
-   holds a float by its bits, which is no order of numbers, or the comparison and the hash of a secret, which has no
-   `Debug` either; the package README names which and why.
+   holds a float by its bits, which is no order of numbers, or the comparison and the hash of a type that holds a
+   secret, which has no `Debug` either; the package README names which and why.
 3. **No `unsafe`, no dependency outside `std` and sibling packages, and bad input is an `Err`** of an error type of
    the package, never a panic: an enum, or a struct where every fault has the same fields, with a kind once it has
    more than one fault. A parser bounds its work against hostile input.
