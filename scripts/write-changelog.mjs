@@ -75,7 +75,7 @@ const writeChangelog = async () =>
     console.log(section);
     console.log('');
     console.log(
-      `${changelogPath} already holds the section of ${manifest.version}, so nothing was written. Above stand the lines it does not hold yet: put them in by hand, each in place of a line whose pull requests it names too.`,
+      `${changelogPath} already holds the section of ${manifest.version}, so nothing was written. Above stand the lines it does not hold yet: put each into that section by hand, in place of a line that already names one of its pull requests where the section holds such a line.`,
     );
     process.exitCode = 1;
   }

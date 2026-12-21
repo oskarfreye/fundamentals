@@ -89,65 +89,46 @@ const findChangelogGroup = (title) =>
   return changelogGroups.find((group) => group.type === title.type)?.name ?? null;
 };
 
-// The title and the group of a merged pull request of the package whose title falls into a group, else null.
-const parsePackageChange = (params) =>
+// The merged pull requests of the package whose title falls into a group, each with its summary and its group.
+const findPackageChanges = (mergedPullRequests, packageName) =>
 {
-  const parse = parsePullRequestTitle(params.mergedPullRequest.title);
-
-  if (!parse.isAccepted || parse.title.scope !== params.packageName)
+  return mergedPullRequests.flatMap((mergedPullRequest) =>
   {
-    return null;
-  }
+    const parse = parsePullRequestTitle(mergedPullRequest.title);
 
-  const group = findChangelogGroup(parse.title);
+    if (!parse.isAccepted || parse.title.scope !== packageName)
+    {
+      return [];
+    }
 
-  if (group === null)
-  {
-    return null;
-  }
+    const group = findChangelogGroup(parse.title);
 
-  return { title: parse.title, group: group };
-};
+    if (group === null)
+    {
+      return [];
+    }
 
-const findUnreleasedChange = (params) =>
-{
-  const packageChange = parsePackageChange(params);
-
-  if (packageChange === null)
-  {
-    return null;
-  }
-
-  if (hasSummaryMarkup(packageChange.title.summary))
-  {
-    return { isWritable: false, pullRequest: { ...params.mergedPullRequest, group: packageChange.group } };
-  }
-
-  return {
-    isWritable: true,
-    entry: {
-      group: packageChange.group,
-      summary: packageChange.title.summary,
-      pullRequestNumbers: [params.mergedPullRequest.number],
-    },
-  };
+    return [{ pullRequest: mergedPullRequest, summary: parse.title.summary, group: group }];
+  });
 };
 
 const findLaterReleaseChanges = (params) =>
 {
-  const namedNumbers = findNamedPullRequestNumbers(params.changelog);
-  const changes = params.mergedPullRequests
-    .filter((mergedPullRequest) => !namedNumbers.has(mergedPullRequest.number))
-    .flatMap((mergedPullRequest) =>
-    {
-      const change = findUnreleasedChange({ mergedPullRequest: mergedPullRequest, packageName: params.packageName });
-
-      return change === null ? [] : [change];
-    });
+  const unreleasedChanges = params.packageChanges.filter(
+    (packageChange) => !params.namedNumbers.has(packageChange.pullRequest.number),
+  );
 
   return {
-    entries: changes.filter((change) => change.isWritable).map((change) => change.entry),
-    pullRequestsToWriteByHand: changes.filter((change) => !change.isWritable).map((change) => change.pullRequest),
+    entries: unreleasedChanges
+      .filter((packageChange) => !hasSummaryMarkup(packageChange.summary))
+      .map((packageChange) => ({
+        group: packageChange.group,
+        summary: packageChange.summary,
+        pullRequestNumbers: [packageChange.pullRequest.number],
+      })),
+    pullRequestsToWriteByHand: unreleasedChanges
+      .filter((packageChange) => hasSummaryMarkup(packageChange.summary))
+      .map((packageChange) => ({ ...packageChange.pullRequest, group: packageChange.group })),
   };
 };
 
@@ -156,15 +137,11 @@ const findLaterReleaseChanges = (params) =>
 // until the section of the version names each of them.
 const findFirstReleaseChanges = (params) =>
 {
-  const pullRequestNumbers = params.mergedPullRequests
-    .filter((mergedPullRequest) =>
-      parsePackageChange({ mergedPullRequest: mergedPullRequest, packageName: params.packageName }) !== null
-    )
-    .map((mergedPullRequest) => mergedPullRequest.number)
+  const pullRequestNumbers = params.packageChanges
+    .map((packageChange) => packageChange.pullRequest.number)
     .toSorted((left, right) => left - right);
-  const namedNumbers = findNamedPullRequestNumbers(params.changelog);
   const released = hasChangelogSection(params.changelog, params.version)
-    && pullRequestNumbers.every((pullRequestNumber) => namedNumbers.has(pullRequestNumber));
+    && pullRequestNumbers.every((pullRequestNumber) => params.namedNumbers.has(pullRequestNumber));
 
   if (released)
   {
@@ -193,12 +170,21 @@ const isFirstRelease = (changelog, version) =>
 // whose line a releaser writes by hand, which in a later release are those whose summary holds a mark of Markdown.
 export const findUnreleasedChanges = (params) =>
 {
+  const packageChanges = findPackageChanges(params.mergedPullRequests, params.packageName);
+  const namedNumbers = findNamedPullRequestNumbers(params.changelog);
+
   if (isFirstRelease(params.changelog, params.version))
   {
-    return findFirstReleaseChanges(params);
+    return findFirstReleaseChanges({
+      packageChanges: packageChanges,
+      namedNumbers: namedNumbers,
+      changelog: params.changelog,
+      version: params.version,
+      crateName: params.crateName,
+    });
   }
 
-  return findLaterReleaseChanges(params);
+  return findLaterReleaseChanges({ packageChanges: packageChanges, namedNumbers: namedNumbers });
 };
 
 // The text of a changelog that holds no section yet.
