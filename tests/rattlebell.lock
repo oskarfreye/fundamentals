@@ -25,6 +25,11 @@
       "source": "path",
       "path": "../packages/rand",
       "dependencies": []
+    },
+    "rattlebell__sha2": {
+      "source": "path",
+      "path": "../packages/sha2",
+      "dependencies": []
     }
   },
   "toolchain": {

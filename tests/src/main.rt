@@ -9,6 +9,7 @@ mod hex;
 mod json;
 mod lawful;
 mod rand;
+mod sha2;
 
 fn main() {
     base64::run();
@@ -16,4 +17,5 @@ fn main() {
     hex::run();
     json::run();
     rand::run();
+    sha2::run();
 }
