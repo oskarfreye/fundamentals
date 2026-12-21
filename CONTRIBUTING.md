@@ -28,12 +28,26 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    format, and calls `holds_laws` of `tests/src/lawful.rt` with each public type that derives every lawful trait, so
    the build refuses a type that is only loose. A type that derives fewer of them under rule 2, or has only one
    value, takes the helper of each trait it derives instead.
-5. **No `proof` key in a manifest** until a verified build accepted that version.
+5. **No `proof` key in a manifest.** The key declares what a package proves, and no function states a contract yet, as
+   "State" in the README says.
 6. **No `minimumReleaseAgeExclude` in any manifest.** bell reads it only in the root project of an install, so in a
    package it does nothing. The README shows the line a project of a user adds.
 
 Every public item has a doc comment. A package that depends on a sibling takes it by path and by version, such as
 `{ "path": "../sha2", "version": "^0.1.0" }`, since a publish needs the version.
+
+## The verified build
+
+CI holds every package and the test program to `bell check`, the verified build of bell, in the image rattlebell.com
+checks a published version in, and passes only when bell accepts each of them. "Checking it on your machine" in the
+README says how to run it.
+
+With the bell of that image, which calls itself 0.3.0, the verified build leaves a crate undecided at a constant in two
+forms that `bell build` takes: a `const` whose value calls a `const fn`, and a `const` table whose rows name another
+`const`. It accepts an associated constant that names another constant, and a `concat!` in a `const`. The log of the
+build shows the fault as "the codegen interfaces don't describe" a generated name, "so one is out of date, or a constant
+needs it and the crate's rule lacks `const_eval = True`". So write such a value out and hold each entry by a test, as
+`packages/checksum/src/crc32.rt` does with `check_table_against_bit_by_bit` in `tests/src/checksum.rt`.
 
 ## The title of a pull request
 
@@ -56,7 +70,7 @@ merged by squash or by rebase gives no entry.
 ## Adding a package
 
 A package is the parts below. `scripts/check.sh` holds those its header names; the review of its pull request holds the
-rest.
+rest. Beside them, the verified build has to accept the package: see "The verified build" above.
 
 - `packages/<name>/`, where `rattlebell__<name>` is a package name bell takes, which `scripts/check.sh` checks, with
   `rattlebell.json` (name `rattlebell__<name>`, version `0.1.0`, license `Apache-2.0`, the repository, keywords),
