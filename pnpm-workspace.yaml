@@ -1,0 +1,4 @@
+# rattlebell 0.2.1 is younger than the minimum release age pnpm holds back by default, and the session waived the
+# release age for the first builds of this repository; this exact version alone is exempt.
+minimumReleaseAgeExclude:
+  - rattlebell@0.2.1

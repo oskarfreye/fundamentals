@@ -1,0 +1,22 @@
+#![dialect(Rattle)]
+
+//! Generic helpers under the lawful bounds of Rattle. A test module calls each with the public
+//! types of its package, so the build refuses a type that is only loose (CONTRIBUTING, rule 2).
+
+use std::cmp::Ordering;
+use std::hash::{hash_one, Hash};
+
+/// Whether `left` orders before `right` under the lawful `Ord`.
+pub fn is_less<T: Ord>(left: &T, right: &T) -> bool {
+    matches!(Ord::cmp(left, right), Ordering::Less)
+}
+
+/// Whether `left` equals `right` under the lawful `Eq`.
+pub fn is_same<T: Eq>(left: &T, right: &T) -> bool {
+    PartialEq::eq(left, right)
+}
+
+/// Whether `left` and `right` hash alike under the lawful `Hash`.
+pub fn hashes_alike<T: Hash>(left: &T, right: &T) -> bool {
+    hash_one(left) == hash_one(right)
+}
