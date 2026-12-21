@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The one check of the repository, the same on a machine and in CI, with no argument: every package
-# is wired into the test program, carries the root LICENSE, and passes the local rules of a publish;
-# then the test program builds and runs. Exit 0 is a pass.
+# The one check of the repository, the same on a machine and in CI, with no argument: the tests of
+# the release scripts in scripts/release pass; every package is wired into the test program, carries
+# the root LICENSE, and passes the local rules of a publish; then the test program builds and runs.
+# Exit 0 is a pass.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,6 +26,9 @@ fail() {
   echo "check.sh: $1" >&2
   exit 1
 }
+
+step="test the release scripts"
+node --test "$root"/scripts/release/*.test.mjs
 
 step="find bell"
 [ -x "$bell" ] || fail "no bell at node_modules/.bin/bell: run pnpm install --frozen-lockfile"

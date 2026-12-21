@@ -35,6 +35,20 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
 Every public item has a doc comment. A package that depends on a sibling takes it by path and by version, such as
 `{ "path": "../sha2", "version": "^0.1.0" }`, since a publish needs the version.
 
+## The title of a pull request
+
+The changelog of each package is written from the titles of the pull requests merged to `main`, so every title is a
+Conventional Commit with exactly one scope, which `.github/workflows/pull-request-title.yml` checks:
+`<type>(<scope>): <summary>`, all in lower case but the summary, with a `!` before the colon for a breaking change, such
+as `fix(hex): refuse an odd count of digits`.
+
+- The type is one of `feat`, `fix`, `perf`, `refactor`, `test`, `ci`, `chore`, `docs`, `build`, `style`, `revert`,
+  and `release`. The changelog takes `feat`, `fix`, `perf`, and every breaking title.
+- The scope is the name of the package, its folder under `packages/`, when a user of that package notices the change,
+  wherever its code lies. Else it is the part the change works on, such as `ci`, `release`, or `tests`.
+- A change that the users of several packages notice gets a pull request of its own per package, since a title has one
+  scope and the changelog of a package reads only the titles of its scope.
+
 ## Adding a package
 
 A package is the parts below. `scripts/check.sh` holds those its header names; the review of its pull request holds the

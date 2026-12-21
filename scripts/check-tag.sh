@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks a release tag <name>-v<version> and prints <name> alone on stdout when it holds: the folder
-# packages/<name> has a manifest of that version, and the tagged commit is on origin/main. It only
-# reads git and the manifest. Every complaint goes to stderr.
+# packages/<name> has a manifest of that version and a CHANGELOG.md with the section of that version,
+# and the tagged commit is on origin/main. It only reads git, the manifest, and the changelog. Every
+# complaint goes to stderr.
 set -eu
 
 fail() {
@@ -29,6 +30,18 @@ manifest="$root/packages/$name/rattlebell.json"
 manifest_version=$(node -e 'process.stdout.write(String(require(process.argv[1]).version))' "$manifest")
 [ "$manifest_version" = "$version" ] ||
   fail "tag $tag: packages/$name/rattlebell.json has the version $manifest_version, not $version"
+
+changelog="$root/packages/$name/CHANGELOG.md"
+[ -f "$changelog" ] ||
+  fail "tag $tag: packages/$name/CHANGELOG.md does not exist: write it with node scripts/write-changelog.mjs $name"
+# What a section heading is has its one home, hasChangelogSection.
+node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  const [module, changelog, version] = process.argv.slice(1);
+  const { hasChangelogSection } = await import(module);
+  process.exit(hasChangelogSection(readFileSync(changelog, "utf8"), version) ? 0 : 1);
+' "$root/scripts/release/changelog.mjs" "$changelog" "$version" ||
+  fail "tag $tag: packages/$name/CHANGELOG.md holds no section of the version $version: write it with node scripts/write-changelog.mjs $name"
 
 commit=$(git -C "$root" rev-parse --verify --quiet "refs/tags/$tag^{commit}") ||
   fail "tag $tag does not exist in this clone"
