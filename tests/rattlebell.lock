@@ -6,6 +6,11 @@
       "path": "../packages/base64",
       "dependencies": []
     },
+    "rattlebell__checksum": {
+      "source": "path",
+      "path": "../packages/checksum",
+      "dependencies": []
+    },
     "rattlebell__datetime": {
       "source": "path",
       "path": "../packages/datetime",
