@@ -31,8 +31,8 @@ Every public item has a doc comment. A package that depends on a sibling takes i
 
 ## Adding a package
 
-A package is the parts below. `scripts/check.sh` refuses one that the test program does not take and call or whose
-`LICENSE` differs, and holds it to the rules of a publish; the review of its pull request holds the rest.
+A package is the parts below. `scripts/check.sh` holds those its header names; the review of its pull request holds the
+rest.
 
 - `packages/<name>/` with `rattlebell.json` (name `rattlebell__<name>`, version `0.1.0`, license `Apache-2.0`, the
   repository, keywords), `LICENSE` with the bytes of the root `LICENSE`, `README.md`, and `src/lib.rt`.
