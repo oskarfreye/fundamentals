@@ -34,11 +34,10 @@ git -C "$root" merge-base --is-ancestor "$commit" origin/main ||
 # the environment release does.
 manifest="$root/packages/$name/rattlebell.json"
 # A symlink would make the job that can publish read a file other than the one bell publish packs, even one outside
-# the checkout; like the rest, the refusal catches a mistake, not a hostile tag. The same holds for the changelog.
+# the checkout. The same holds for the changelog.
 [ -f "$manifest" ] && [ ! -L "$manifest" ] ||
   fail "tag $tag: packages/$name/rattlebell.json does not exist or is a symlink"
 
-# Prints the version, or the failure text of loadManifest with exit 1.
 version_or_failure=$(node --input-type=module -e '
   import { pathToFileURL } from "node:url";
   const [module, name] = process.argv.slice(1);
