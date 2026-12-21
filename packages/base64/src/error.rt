@@ -7,9 +7,7 @@ use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 /// bytes of the text from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DecodeError {
-    /// A byte that is neither a symbol of the alphabet nor `=`. Before the first `=` the first such
-    /// byte is reported; after it, such a byte is reported when it is the first one there that is no
-    /// `=`, since a symbol in that place is `MisplacedPadding`.
+    /// A byte that is neither a symbol of the alphabet nor `=`.
     InvalidByte {
         /// The position of the byte in the text.
         index: usize,

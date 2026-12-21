@@ -27,8 +27,7 @@ assert_eq!(decode("Zh=="), Err(DecodeError::NonZeroTrailingBits { index: 1, byte
 - `STANDARD`: the standard alphabet with padding. `URL_SAFE_NO_PAD`: the URL-safe alphabet without padding.
 - `Alphabet`, with the lawful `Eq`, `Ord`, and `Hash`: `Standard` (`+`, `/`) or `UrlSafe` (`-`, `_`).
 - `DecodeError`, with `Display` and the lawful `Eq`, `Ord`, and `Hash`; the first check that fails is reported:
-  - `InvalidByte { index, byte }`: a byte neither in the alphabet nor `=`; after the first `=`, only when it is the
-    first byte there that is no `=`.
+  - `InvalidByte { index, byte }`: a byte neither in the alphabet nor `=`.
   - `MisplacedPadding { index }`: a symbol follows the `=` at `index`.
   - `InvalidLength { symbols }`: the symbols leave one over a multiple of four, which no encoding writes.
   - `UnexpectedPadding { index }`: padding in a config without it.
