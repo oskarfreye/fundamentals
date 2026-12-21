@@ -52,6 +52,11 @@
       "source": "path",
       "path": "../packages/sha2",
       "dependencies": []
+    },
+    "rattlebell__url": {
+      "source": "path",
+      "path": "../packages/url",
+      "dependencies": []
     }
   },
   "toolchain": {
