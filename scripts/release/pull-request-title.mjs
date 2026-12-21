@@ -17,8 +17,10 @@ const pullRequestTitleTypes = [
 // here. A scope admits what a package folder admits, and the hyphen of a part such as node-24.
 const titlePattern = /^(?<type>[a-z]+)(?:\((?<scope>[a-z0-9_-]+)\))?(?<breaking>!)?: (?<summary>\S.*)$/u;
 
-// Gives { isAccepted: true, title: { type, scope, isBreaking, summary } }, or { isAccepted: false, failure } with
-// the failure 'not-conventional', 'type-unknown', or 'scope-missing'.
+// The characters by which a summary would turn into a link, an image, a tag, or a mention in a changelog that GitHub
+// renders, the colon only before //. A backtick stays, since a summary names code.
+export const summaryMarkupPattern = /[<>[\]@]|:(?=\/\/)/gu;
+
 export const parsePullRequestTitle = (title) =>
 {
   const groups = titlePattern.exec(title)?.groups ?? {};
@@ -36,6 +38,11 @@ export const parsePullRequestTitle = (title) =>
   if (groups.scope === undefined)
   {
     return { isAccepted: false, failure: 'scope-missing' };
+  }
+
+  if (groups.summary.search(summaryMarkupPattern) !== -1)
+  {
+    return { isAccepted: false, failure: 'summary-markup' };
   }
 
   return {
@@ -59,6 +66,8 @@ export const formatPullRequestTitleFailure = (failure) =>
       return `The type of the title is none of ${pullRequestTitleTypes.join(', ')}.`;
     case 'scope-missing':
       return 'The title names no scope: write <type>(<scope>): <summary>, with the name of the package as the scope when a user of that package notices the change, else with the part the change works on, such as ci, release, or tests.';
+    case 'summary-markup':
+      return 'The summary holds <, >, [, ], @, or ://, which the changelog would render as a link, an image, a tag, or a mention: name the thing in words.';
     default:
       throw new Error(`No text for the failure ${failure}.`);
   }

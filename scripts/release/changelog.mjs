@@ -1,28 +1,15 @@
-import { parsePullRequestTitle } from './pull-request-title.mjs';
+import { parsePullRequestTitle, summaryMarkupPattern } from './pull-request-title.mjs';
 
-// The groups in the order a section lists them.
-const changelogGroups = ['breaking', 'features', 'performance', 'fixes'];
-
-// A type missing here gives no entry.
-const changelogGroupOfType = {
-  feat: 'features',
-  fix: 'fixes',
-  perf: 'performance',
-};
-
-const changelogGroupHeadings = {
-  breaking: 'Breaking changes',
-  features: 'Features',
-  performance: 'Performance',
-  fixes: 'Fixes',
-};
+// The groups in the order a section lists them. A breaking title goes to the group without a type, whatever its
+// type, and a type no group names gives no entry.
+const changelogGroups = [
+  { name: 'breaking', heading: 'Breaking changes', type: null },
+  { name: 'features', heading: 'Features', type: 'feat' },
+  { name: 'performance', heading: 'Performance', type: 'perf' },
+  { name: 'fixes', heading: 'Fixes', type: 'fix' },
+];
 
 const SECTION_HEADING_PREFIX = '## ';
-
-const formatCrateName = (packageName) =>
-{
-  return `rattlebell__${packageName}`;
-};
 
 // The merges of main as the checkout last fetched it, not those of HEAD: a release branch may stand behind main, and
 // a pull request that merged since is part of the release all the same. -z ends each commit with a NUL, and %s%n%b
@@ -41,8 +28,7 @@ const formatNamedNumber = (pullRequestNumber) =>
   return `(#${pullRequestNumber})`;
 };
 
-// GitHub writes the title of a pull request as the first line of the body of its merge commit. Gives
-// { number, title }, or null for a commit that is no merge of a pull request with a title.
+// GitHub writes the title of a pull request as the first line of the body of its merge commit.
 const parseMergeCommit = (commit) =>
 {
   const lines = commit.split('\n');
@@ -84,7 +70,11 @@ export const findNamedPullRequestNumbers = (changelog) =>
 
 const findChangelogGroup = (title) =>
 {
-  return title.isBreaking ? 'breaking' : (changelogGroupOfType[title.type] ?? null);
+  const group = title.isBreaking
+    ? changelogGroups.find((candidate) => candidate.type === null)
+    : changelogGroups.find((candidate) => candidate.type === title.type);
+
+  return group?.name ?? null;
 };
 
 const toChangelogEntry = (params) =>
@@ -106,8 +96,7 @@ const toChangelogEntry = (params) =>
   return { group: group, summary: parse.title.summary, pullRequestNumber: params.mergedPullRequest.number };
 };
 
-// The entries { group, summary, pullRequestNumber } of the merged pull requests of the package that the changelog
-// does not name yet.
+// The merged pull requests of the package that the changelog does not name yet.
 export const findUnreleasedEntries = (params) =>
 {
   const namedNumbers = findNamedPullRequestNumbers(params.changelog);
@@ -123,12 +112,12 @@ export const findUnreleasedEntries = (params) =>
 };
 
 // The text of a changelog that holds no section yet.
-export const formatChangelogHead = (packageName) =>
+export const formatChangelogHead = (crateName) =>
 {
   return [
     '# Changelog',
     '',
-    `What changed for a user of \`${formatCrateName(packageName)}\` in each release, the newest first.`,
+    `What changed for a user of \`${crateName}\` in each release, the newest first.`,
     '',
   ].join('\n');
 };
@@ -138,6 +127,13 @@ const formatSectionHeading = (version) =>
   return `${SECTION_HEADING_PREFIX}${version}`;
 };
 
+// The writer also reads a title that never passed the check of its pull request, so it escapes what the check
+// refuses, and the backslash, which would undo an escape.
+export const escapeSummaryMarkup = (summary) =>
+{
+  return summary.replace(/\\/gu, '\\\\').replace(summaryMarkupPattern, '\\$&');
+};
+
 // Ends without a line break.
 export const formatChangelogSection = (params) =>
 {
@@ -145,16 +141,16 @@ export const formatChangelogSection = (params) =>
 
   if (params.entries.length === 0)
   {
-    return [heading, `No change that a user of \`${formatCrateName(params.packageName)}\` notices.`].join('\n\n');
+    return [heading, `No change that a user of \`${params.crateName}\` notices.`].join('\n\n');
   }
 
   const groupBlocks = changelogGroups.flatMap((group) =>
   {
     const lines = params.entries
-      .filter((entry) => entry.group === group)
-      .map((entry) => `- ${entry.summary} ${formatNamedNumber(entry.pullRequestNumber)}`);
+      .filter((entry) => entry.group === group.name)
+      .map((entry) => `- ${escapeSummaryMarkup(entry.summary)} ${formatNamedNumber(entry.pullRequestNumber)}`);
 
-    return lines.length === 0 ? [] : [`### ${changelogGroupHeadings[group]}`, lines.join('\n')];
+    return lines.length === 0 ? [] : [`### ${group.heading}`, lines.join('\n')];
   });
 
   return [heading, ...groupBlocks].join('\n\n');

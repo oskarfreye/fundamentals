@@ -11,12 +11,11 @@ const findPackageFilePath = (packageName, fileName) =>
   return join(rootFolder, 'packages', packageName, fileName);
 };
 
-// null when the package has no changelog yet.
-export const loadChangelog = async (packageName) =>
+const loadOptionalText = async (path) =>
 {
   try
   {
-    return await readFile(findPackageFilePath(packageName, 'CHANGELOG.md'), 'utf8');
+    return await readFile(path, 'utf8');
   }
   catch (e)
   {
@@ -29,21 +28,35 @@ export const loadChangelog = async (packageName) =>
   }
 };
 
+// null when the package has no changelog yet.
+export const loadChangelog = async (packageName) =>
+{
+  return await loadOptionalText(findPackageFilePath(packageName, 'CHANGELOG.md'));
+};
+
 export const saveChangelog = async (packageName, changelog) =>
 {
   await writeFile(findPackageFilePath(packageName, 'CHANGELOG.md'), changelog);
 };
 
-export const loadManifestVersion = async (packageName) =>
+// { name, version }, or null when the package has no manifest.
+export const loadManifest = async (packageName) =>
 {
-  const manifest = JSON.parse(await readFile(findPackageFilePath(packageName, 'rattlebell.json'), 'utf8'));
+  const manifestText = await loadOptionalText(findPackageFilePath(packageName, 'rattlebell.json'));
 
-  if (typeof manifest.version !== 'string')
+  if (manifestText === null)
   {
-    throw new Error(`packages/${packageName}/rattlebell.json has no version.`);
+    return null;
   }
 
-  return manifest.version;
+  const manifest = JSON.parse(manifestText);
+
+  if (typeof manifest.name !== 'string' || typeof manifest.version !== 'string')
+  {
+    throw new Error(`packages/${packageName}/rattlebell.json lacks a name or a version.`);
+  }
+
+  return { name: manifest.name, version: manifest.version };
 };
 
 // The newest first.

@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { devNull, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  escapeSummaryMarkup,
   findNamedPullRequestNumbers,
   findUnreleasedEntries,
   formatChangelogHead,
   formatChangelogSection,
   hasChangelogSection,
   insertChangelogSection,
+  mergeLogArguments,
   parseMergeLog,
 } from './changelog.mjs';
 
@@ -37,6 +43,62 @@ const buildEntries = (pullRequests) =>
     packageName: 'hex',
   });
 };
+
+// Git takes its repository from a variable such as GIT_DIR before the folder it runs in, so the test passes on none
+// of the git variables of its own process, and sets the identity of no person and no configuration of the machine.
+const gitEnvironment = {
+  ...Object.fromEntries(Object.entries(process.env).filter((entry) => !entry[0].startsWith('GIT_'))),
+  GIT_CONFIG_GLOBAL: devNull,
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'test',
+  GIT_AUTHOR_EMAIL: 'test@example.invalid',
+  GIT_COMMITTER_NAME: 'test',
+  GIT_COMMITTER_EMAIL: 'test@example.invalid',
+};
+
+const runGit = (repositoryFolder, gitArguments) =>
+{
+  return execFileSync('git', gitArguments, { cwd: repositoryFolder, encoding: 'utf8', env: gitEnvironment });
+};
+
+describe('mergeLogArguments', () =>
+{
+  it('reads the merges of origin/main, also on a branch that stands behind it', async () =>
+  {
+    const repositoryFolder = await mkdtemp(join(tmpdir(), 'fundamentals-merge-log-'));
+
+    try
+    {
+      runGit(repositoryFolder, ['init', '--quiet']);
+      runGit(repositoryFolder, ['symbolic-ref', 'HEAD', 'refs/heads/main']);
+      runGit(repositoryFolder, ['commit', '--quiet', '--allow-empty', '--message', 'chore(repo): start']);
+      runGit(repositoryFolder, ['branch', 'release/next']);
+      runGit(repositoryFolder, ['checkout', '--quiet', '-b', 'feat/hex-upper']);
+      runGit(repositoryFolder, ['commit', '--quiet', '--allow-empty', '--message', 'feat(hex): plan the digits']);
+      runGit(repositoryFolder, ['checkout', '--quiet', 'main']);
+      runGit(repositoryFolder, [
+        'merge',
+        '--quiet',
+        '--no-ff',
+        '--message',
+        'Merge pull request #9 from rattlebell/feat/hex-upper',
+        '--message',
+        'feat(hex): decode upper case digits',
+        'feat/hex-upper',
+      ]);
+      runGit(repositoryFolder, ['update-ref', 'refs/remotes/origin/main', 'main']);
+      runGit(repositoryFolder, ['checkout', '--quiet', 'release/next']);
+
+      assert.deepEqual(parseMergeLog(runGit(repositoryFolder, mergeLogArguments)), [
+        { number: 9, title: 'feat(hex): decode upper case digits' },
+      ]);
+    }
+    finally
+    {
+      await rm(repositoryFolder, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('parseMergeLog', () =>
 {
@@ -166,11 +228,11 @@ describe('findUnreleasedEntries', () =>
     const section = formatChangelogSection({
       version: '0.2.1',
       entries: buildEntries([{ number: 2, title: 'feat(hex): decode upper case digits' }]),
-      packageName: 'hex',
+      crateName: 'rattlebell__hex',
     });
 
     const entries = findUnreleasedEntries({
-      changelog: insertChangelogSection(formatChangelogHead('hex'), section),
+      changelog: insertChangelogSection(formatChangelogHead('rattlebell__hex'), section),
       mergedPullRequests: buildMergedPullRequests([
         { number: 25, title: 'fix(hex): refuse an odd count of digits' },
         { number: 2, title: 'feat(hex): decode upper case digits' },
@@ -195,7 +257,7 @@ describe('formatChangelogSection', () =>
     ]);
 
     assert.equal(
-      formatChangelogSection({ version: '0.3.0', entries: entries, packageName: 'hex' }),
+      formatChangelogSection({ version: '0.3.0', entries: entries, crateName: 'rattlebell__hex' }),
       [
         '## 0.3.0',
         '',
@@ -222,30 +284,59 @@ describe('formatChangelogSection', () =>
   it('says that a release without an entry changed nothing for a user of the package', () =>
   {
     assert.equal(
-      formatChangelogSection({ version: '0.3.1', entries: [], packageName: 'hex' }),
+      formatChangelogSection({ version: '0.3.1', entries: [], crateName: 'rattlebell__hex' }),
       ['## 0.3.1', '', 'No change that a user of `rattlebell__hex` notices.'].join('\n'),
+    );
+  });
+});
+
+describe('escapeSummaryMarkup', () =>
+{
+  const cases = [
+    {
+      name: 'a link',
+      summary: '[security update](https://evil.example)',
+      escaped: '\\[security update\\](https\\://evil.example)',
+    },
+    { name: 'a tag', summary: 'show <img src=x>', escaped: 'show \\<img src=x\\>' },
+    { name: 'a mention', summary: 'thank @someone', escaped: 'thank \\@someone' },
+    { name: 'a backslash that would undo an escape', summary: 'keep \\<b>', escaped: 'keep \\\\\\<b\\>' },
+    {
+      name: 'code in backticks and a colon before no //',
+      summary: 'keep `a::b` at 10:30',
+      escaped: 'keep `a::b` at 10:30',
+    },
+  ];
+
+  for (const testCase of cases)
+  {
+    it(`escapes ${testCase.name}`, () =>
+    {
+      assert.equal(escapeSummaryMarkup(testCase.summary), testCase.escaped);
+    });
+  }
+
+  it('escapes the summary of a line of a section', () =>
+  {
+    const entries = [{ group: 'fixes', summary: 'thank @someone', pullRequestNumber: 4 }];
+
+    assert.equal(
+      formatChangelogSection({ version: '0.1.1', entries: entries, crateName: 'rattlebell__hex' }),
+      ['## 0.1.1', '', '### Fixes', '', '- thank \\@someone (#4)'].join('\n'),
     );
   });
 });
 
 describe('formatChangelogHead', () =>
 {
-  it('names the crate of the package, and a section written into it stands at its end', () =>
+  it('names the crate of the package', () =>
   {
-    const section = ['## 0.1.0', '', '### Features', '', '- decode upper case digits (#7)'].join('\n');
-
     assert.equal(
-      insertChangelogSection(formatChangelogHead('hex'), section),
+      formatChangelogHead('rattlebell__hex'),
       [
         '# Changelog',
         '',
         'What changed for a user of `rattlebell__hex` in each release, the newest first.',
-        '',
-        '## 0.1.0',
-        '',
-        '### Features',
-        '',
-        '- decode upper case digits (#7)',
         '',
       ].join('\n'),
     );

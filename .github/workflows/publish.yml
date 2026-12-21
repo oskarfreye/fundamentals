@@ -20,7 +20,8 @@ jobs:
   check:
     uses: ./.github/workflows/ci.yml
 
-  # Builds nothing and runs no built program: the job that can publish only reads git and a manifest, then publishes.
+  # Builds nothing and runs no built program: the job that can publish only reads git, a manifest, and a changelog,
+  # then publishes.
   publish:
     needs: check
     runs-on: ubuntu-latest

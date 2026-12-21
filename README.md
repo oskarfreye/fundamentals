@@ -41,15 +41,15 @@ hold applies here.
 
 ## Layout
 
-| Path                  | What it holds                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `packages/<name>`     | one package: its manifest, `LICENSE`, `README.md`, `CHANGELOG.md`, and `src/`        |
-| `tests`               | `fundamentals_tests`, the one private test program of every package                   |
-| `tests/src/<name>.rt` | the checks of one package against known answers                                      |
-| `scripts/check.sh`    | the one check, the same on a machine and in CI                                       |
-| `scripts/release`     | the changelog and the check of a pull request title, with their tests, in plain Node |
-| `package.json`        | pins bell as a dev dependency, so every machine and CI run the same bell             |
-| `.tool-versions`      | pins Node.js and pnpm                                                                |
+| Path                  | What it holds                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| `packages/<name>`     | a package: manifest, `LICENSE`, `README.md`, `src/`, `CHANGELOG.md` from its first release |
+| `tests`               | `fundamentals_tests`, the one private test program of every package                        |
+| `tests/src/<name>.rt` | the checks of one package against known answers                                            |
+| `scripts/check.sh`    | the one check, the same on a machine and in CI                                             |
+| `scripts/release`     | the changelog and the title check of a pull request, with their tests                      |
+| `package.json`        | pins bell as a dev dependency, so every machine and CI run the same bell                   |
+| `.tool-versions`      | pins Node.js and pnpm                                                                      |
 
 `tests/rattlebell.json` pins the Rattle toolchain of the whole repository, and `tests/rattlebell.lock` its integrity.
 `bell toolchain install <commit>` in `tests/` renews the pin.
@@ -74,8 +74,7 @@ are a program: the first failed assertion ends it.
 1. On a branch from a freshly fetched `origin/main`, set the version of the release in
    `packages/<name>/rattlebell.json`, which a new package already holds as `0.1.0`, and run
    `node scripts/write-changelog.mjs <name>`. It writes the section of that version into `packages/<name>/CHANGELOG.md`,
-   which it creates when missing, from the titles of the pull requests merged to `origin/main` that the changelog does
-   not name yet and whose scope is `<name>` (see "The title of a pull request" in CONTRIBUTING.md).
+   which it creates when missing (see "The title of a pull request" in CONTRIBUTING.md).
 2. Merge the branch to `main` through a pull request titled `release(<name>): <version>`.
 3. Tag the merge on `main` with `<name>-v<version>`, such as `hex-v0.1.0`, and push the tag.
 4. `.github/workflows/publish.yml` runs the check of CI, then, in the environment `release`, checks the tag with

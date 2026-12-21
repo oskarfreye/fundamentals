@@ -39,6 +39,14 @@ describe('parsePullRequestTitle', () =>
       },
     },
     {
+      name: 'a summary with code in backticks and a colon before no //',
+      title: 'fix(hex): keep `a::b` at 10:30',
+      parse: {
+        isAccepted: true,
+        title: { type: 'fix', scope: 'hex', isBreaking: false, summary: 'keep `a::b` at 10:30' },
+      },
+    },
+    {
       name: 'the title of a release',
       title: 'release(hex): 0.2.0',
       parse: {
@@ -77,6 +85,14 @@ describe('parsePullRequestTitle', () =>
       failure: 'not-conventional',
     },
     { name: 'a plain sentence', title: 'Update the README', failure: 'not-conventional' },
+    {
+      name: 'a summary with a link',
+      title: 'fix(hex): [security update](https://evil.example)',
+      failure: 'summary-markup',
+    },
+    { name: 'a summary with a tag', title: 'fix(hex): show <img src=x>', failure: 'summary-markup' },
+    { name: 'a summary with a mention', title: 'fix(hex): thank @someone', failure: 'summary-markup' },
+    { name: 'a summary with a bare address', title: 'fix(hex): see https://evil.example', failure: 'summary-markup' },
     { name: 'an empty title', title: '', failure: 'not-conventional' },
   ];
 
@@ -106,6 +122,11 @@ describe('formatPullRequestTitleFailure', () =>
       failure: 'scope-missing',
       line:
         'The title names no scope: write <type>(<scope>): <summary>, with the name of the package as the scope when a user of that package notices the change, else with the part the change works on, such as ci, release, or tests.',
+    },
+    {
+      failure: 'summary-markup',
+      line:
+        'The summary holds <, >, [, ], @, or ://, which the changelog would render as a link, an image, a tag, or a mention: name the thing in words.',
     },
   ];
 
