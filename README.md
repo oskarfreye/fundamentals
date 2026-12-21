@@ -74,7 +74,9 @@ are a program: the first failed assertion ends it.
 1. On a branch from a freshly fetched `origin/main`, set the version of the release in
    `packages/<name>/rattlebell.json`, which a new package already holds as `0.1.0`, and run
    `node scripts/write-changelog.mjs <name>`. It writes the section of that version into `packages/<name>/CHANGELOG.md`,
-   which it creates when missing (see "The title of a pull request" in CONTRIBUTING.md).
+   which it creates when missing (see "The title of a pull request" in CONTRIBUTING.md). The first release of a package
+   reads one line, `- add the package rattlebell__<name>`, naming every merged pull request of the package the
+   changelog takes, since no user had what one of them changed on its own.
 2. Merge the branch to `main` through a pull request titled `release(<name>): <version>`.
 3. Tag the merge on `main` with `<name>-v<version>`, such as `hex-v0.1.0`, and push the tag.
 4. `.github/workflows/publish.yml` runs the check of CI, then, in the environment `release`, checks the tag with

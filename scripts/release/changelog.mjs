@@ -3,10 +3,13 @@ import { hasSummaryMarkup, parsePullRequestTitle } from './pull-request-title.mj
 // A breaking title goes to this group, whatever its type.
 const breakingGroup = { name: 'breaking', heading: 'Breaking changes' };
 
+// The group of the one line of a first release too.
+const featuresGroup = { name: 'features', heading: 'Features', type: 'feat' };
+
 // The groups in the order a section lists them. A type no group names gives no entry.
 const changelogGroups = [
   breakingGroup,
-  { name: 'features', heading: 'Features', type: 'feat' },
+  featuresGroup,
   { name: 'performance', heading: 'Performance', type: 'perf' },
   { name: 'fixes', heading: 'Fixes', type: 'fix' },
 ];
@@ -20,14 +23,20 @@ export const mergeLogArguments = ['log', '-z', '--first-parent', '--merges', '--
 
 const mergeSubjectPattern = /^Merge pull request #(?<number>[0-9]+) from \S+$/u;
 
-// How a line of a section names its pull requests, as the parenthesis that ends it: formatNamedNumber writes the one
-// of an entry, and the pattern reads it, and the list a releaser writes where one line takes up several pull
-// requests, such as (#12, #14).
+// How a line of a section names its pull requests, as the parenthesis that ends it, with a list where one line takes
+// up several pull requests, such as (#12, #14): formatNamedNumbers writes it, and so may a releaser, and the pattern
+// reads it.
 const namedNumbersPattern = /\((?<numbers>#[0-9]+(?:, #[0-9]+)*)\)$/u;
 
-const formatNamedNumber = (pullRequestNumber) =>
+// Starts with the blank that parts it from the summary; empty for a line that names no pull request.
+const formatNamedNumbers = (pullRequestNumbers) =>
 {
-  return `(#${pullRequestNumber})`;
+  if (pullRequestNumbers.length === 0)
+  {
+    return '';
+  }
+
+  return ` (${pullRequestNumbers.map((pullRequestNumber) => `#${pullRequestNumber}`).join(', ')})`;
 };
 
 // GitHub writes the title of a pull request as the first line of the body of its merge commit.
@@ -80,7 +89,8 @@ const findChangelogGroup = (title) =>
   return changelogGroups.find((group) => group.type === title.type)?.name ?? null;
 };
 
-const findUnreleasedChange = (params) =>
+// The title and the group of a merged pull request of the package whose title falls into a group, else null.
+const parsePackageChange = (params) =>
 {
   const parse = parsePullRequestTitle(params.mergedPullRequest.title);
 
@@ -96,20 +106,34 @@ const findUnreleasedChange = (params) =>
     return null;
   }
 
-  if (hasSummaryMarkup(parse.title.summary))
+  return { title: parse.title, group: group };
+};
+
+const findUnreleasedChange = (params) =>
+{
+  const packageChange = parsePackageChange(params);
+
+  if (packageChange === null)
   {
-    return { isWritable: false, pullRequest: { ...params.mergedPullRequest, group: group } };
+    return null;
+  }
+
+  if (hasSummaryMarkup(packageChange.title.summary))
+  {
+    return { isWritable: false, pullRequest: { ...params.mergedPullRequest, group: packageChange.group } };
   }
 
   return {
     isWritable: true,
-    entry: { group: group, summary: parse.title.summary, pullRequestNumber: params.mergedPullRequest.number },
+    entry: {
+      group: packageChange.group,
+      summary: packageChange.title.summary,
+      pullRequestNumbers: [params.mergedPullRequest.number],
+    },
   };
 };
 
-// The merged pull requests of the package that the changelog does not name yet: an entry for each, but a pull request
-// whose summary holds a mark of Markdown, whose line a releaser writes by hand.
-export const findUnreleasedChanges = (params) =>
+const findLaterReleaseChanges = (params) =>
 {
   const namedNumbers = findNamedPullRequestNumbers(params.changelog);
   const changes = params.mergedPullRequests
@@ -125,6 +149,56 @@ export const findUnreleasedChanges = (params) =>
     entries: changes.filter((change) => change.isWritable).map((change) => change.entry),
     pullRequestsToWriteByHand: changes.filter((change) => !change.isWritable).map((change) => change.pullRequest),
   };
+};
+
+// No user had what a pull request before the first release changed on its own, so the first release tells one line
+// that names every pull request of the package, and takes no summary, whatever marks it holds. The line is unreleased
+// until the section of the version names each of them.
+const findFirstReleaseChanges = (params) =>
+{
+  const pullRequestNumbers = params.mergedPullRequests
+    .filter((mergedPullRequest) =>
+      parsePackageChange({ mergedPullRequest: mergedPullRequest, packageName: params.packageName }) !== null
+    )
+    .map((mergedPullRequest) => mergedPullRequest.number)
+    .toSorted((left, right) => left - right);
+  const namedNumbers = findNamedPullRequestNumbers(params.changelog);
+  const released = hasChangelogSection(params.changelog, params.version)
+    && pullRequestNumbers.every((pullRequestNumber) => namedNumbers.has(pullRequestNumber));
+
+  if (released)
+  {
+    return { entries: [], pullRequestsToWriteByHand: [] };
+  }
+
+  const entry = {
+    group: featuresGroup.name,
+    summary: `add the package ${params.crateName}`,
+    pullRequestNumbers: pullRequestNumbers,
+  };
+
+  return { entries: [entry], pullRequestsToWriteByHand: [] };
+};
+
+// A release is the first of its package while the changelog holds no section of another version.
+const isFirstRelease = (changelog, version) =>
+{
+  return changelog
+    .split('\n')
+    .filter((line) => line.startsWith(SECTION_HEADING_PREFIX))
+    .every((line) => isSectionHeadingOf(line, version));
+};
+
+// The changes of the release of the version that the changelog does not name yet: its entries, and the pull requests
+// whose line a releaser writes by hand, which in a later release are those whose summary holds a mark of Markdown.
+export const findUnreleasedChanges = (params) =>
+{
+  if (isFirstRelease(params.changelog, params.version))
+  {
+    return findFirstReleaseChanges(params);
+  }
+
+  return findLaterReleaseChanges(params);
 };
 
 // The text of a changelog that holds no section yet.
@@ -163,7 +237,7 @@ export const formatChangelogSection = (params) =>
   {
     const lines = params.changes.entries
       .filter((entry) => entry.group === group.name)
-      .map((entry) => `- ${entry.summary} ${formatNamedNumber(entry.pullRequestNumber)}`);
+      .map((entry) => `- ${entry.summary}${formatNamedNumbers(entry.pullRequestNumbers)}`);
 
     return lines.length === 0 ? [] : [formatGroupHeading(group.name), lines.join('\n')];
   });
@@ -172,11 +246,16 @@ export const formatChangelogSection = (params) =>
 };
 
 // A heading may go on after its version, such as with the date a releaser adds by hand.
-export const hasChangelogSection = (changelog, version) =>
+const isSectionHeadingOf = (line, version) =>
 {
   const heading = formatSectionHeading(version);
 
-  return changelog.split('\n').some((line) => line === heading || line.startsWith(`${heading} `));
+  return line === heading || line.startsWith(`${heading} `);
+};
+
+export const hasChangelogSection = (changelog, version) =>
+{
+  return changelog.split('\n').some((line) => isSectionHeadingOf(line, version));
 };
 
 // The newest section stands first: before the first section the changelog holds, else at its end.

@@ -55,6 +55,8 @@ const writeChangelog = async () =>
     changelog: changelog,
     mergedPullRequests: loadMergedPullRequests(),
     packageName: packageName,
+    version: manifest.version,
+    crateName: manifest.name,
   });
   const section = formatChangelogSection({
     version: manifest.version,
@@ -73,7 +75,7 @@ const writeChangelog = async () =>
     console.log(section);
     console.log('');
     console.log(
-      `${changelogPath} already holds the section of ${manifest.version}, so nothing was written. Above stands what it does not name yet: copy those lines by hand.`,
+      `${changelogPath} already holds the section of ${manifest.version}, so nothing was written. Above stand the lines it does not hold yet: put them in by hand, each in place of a line whose pull requests it names too.`,
     );
     process.exitCode = 1;
   }
