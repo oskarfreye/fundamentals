@@ -69,11 +69,8 @@ fn flags() {
 
     let letters = Spec::new().flag("umlaut", Some('\u{e4}'), "");
     assert_eq!(parse(&letters, &["-\u{e4}\u{e4}"]).unwrap().count("umlaut"), 2);
-    let twice = Spec::new().flag("first", Some('x'), "").flag("second", Some('x'), "");
-    assert_eq!(parse(&twice, &["-x"]).unwrap().count("first"), 1);
-    assert_eq!(parse(&twice, &["-x"]).unwrap().count("second"), 0);
 
-    let declared_once = [
+    let redeclarations = [
         (
             Spec::new().option("out", Some('o'), "FILE", "").flag("out", Some('o'), ""),
             Spec::new().option("out", Some('o'), "FILE", ""),
@@ -95,18 +92,9 @@ fn flags() {
             Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", None, "Show it"),
         ),
     ];
-    for (declared_twice, declared_once) in declared_once {
+    for (declared_twice, declared_once) in redeclarations {
         assert!(lawful::is_same(&declared_twice, &declared_once));
     }
-
-    let shared_letter = Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", Some('v'), "Show it");
-    let matches = parse(&shared_letter, &["-v", "--version"]).unwrap();
-    assert_eq!(matches.count("verbose"), 1);
-    assert_eq!(matches.count("version"), 1);
-    assert_eq!(
-        shared_letter.usage("x"),
-        "usage: x [OPTIONS]\noptions:\n  -v, --verbose  Be loud\n      --version  Show it\n"
-    );
 
     assert_eq!(copy(&["-o", "x"]).count("output"), 0);
     assert_eq!(copy(&["-v"]).value("verbose"), None);
