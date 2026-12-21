@@ -6,6 +6,7 @@
 mod base64;
 mod datetime;
 mod hex;
+mod hmac;
 mod json;
 mod lawful;
 mod rand;
@@ -15,6 +16,7 @@ fn main() {
     base64::run();
     datetime::run();
     hex::run();
+    hmac::run();
     json::run();
     rand::run();
     sha2::run();

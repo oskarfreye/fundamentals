@@ -16,6 +16,13 @@
       "path": "../packages/hex",
       "dependencies": []
     },
+    "rattlebell__hmac": {
+      "source": "path",
+      "path": "../packages/hmac",
+      "dependencies": [
+        "rattlebell__sha2"
+      ]
+    },
     "rattlebell__json": {
       "source": "path",
       "path": "../packages/json",
