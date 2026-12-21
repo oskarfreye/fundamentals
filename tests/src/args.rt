@@ -69,21 +69,35 @@ fn flags() {
 
     let letters = Spec::new().flag("umlaut", Some('\u{e4}'), "");
     assert_eq!(parse(&letters, &["-\u{e4}\u{e4}"]).unwrap().count("umlaut"), 2);
-    let twice = Spec::new().flag("first", Some('x'), "").flag("second", Some('x'), "");
-    assert_eq!(parse(&twice, &["-x"]).unwrap().count("first"), 1);
-    assert_eq!(parse(&twice, &["-x"]).unwrap().count("second"), 0);
 
-    let option_first = Spec::new().option("out", Some('o'), "FILE", "").flag("out", Some('o'), "");
-    let matches = parse(&option_first, &["--out", "x", "-o", "y"]).unwrap();
-    assert_eq!(texts(matches.values("out")), vec!["x", "y"]);
-    assert_eq!(matches.count("out"), 0);
-    let flag_first = Spec::new().flag("out", Some('o'), "").option("out", Some('o'), "FILE", "");
-    assert_eq!(
-        parse(&flag_first, &["--out", "x"]).unwrap_err(),
-        ParseError::TooManyPositionals { index: 1, argument: String::from("x"), max: 0 }
-    );
-    assert_eq!(parse(&flag_first, &["--out", "-o"]).unwrap().count("out"), 2);
-    assert_eq!(parse(&flag_first, &["--out", "-o"]).unwrap().value("out"), None);
+    let redeclarations = [
+        (
+            Spec::new().option("out", Some('o'), "FILE", "").flag("out", Some('o'), ""),
+            Spec::new().option("out", Some('o'), "FILE", ""),
+        ),
+        (
+            Spec::new().flag("out", Some('o'), "").option("out", Some('o'), "FILE", ""),
+            Spec::new().flag("out", Some('o'), ""),
+        ),
+        (
+            Spec::new().flag("out", None, "A").option("out", Some('o'), "FILE", "B"),
+            Spec::new().flag("out", None, "A"),
+        ),
+        (
+            Spec::new().flag("verbose", Some('v'), "").flag("verbose", Some('V'), ""),
+            Spec::new().flag("verbose", Some('v'), ""),
+        ),
+        (
+            Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", Some('v'), "Show it"),
+            Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", None, "Show it"),
+        ),
+    ];
+    for (declared_twice, declared_once) in redeclarations {
+        assert!(lawful::is_same(&declared_twice, &declared_once));
+    }
+
+    assert_eq!(copy(&["-o", "x"]).count("output"), 0);
+    assert_eq!(copy(&["-v"]).value("verbose"), None);
 }
 
 fn options() {

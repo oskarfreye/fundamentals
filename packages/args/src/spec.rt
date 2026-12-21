@@ -7,10 +7,13 @@ use crate::matches::Matches;
 use crate::parse::parse_arguments;
 
 /// What a program takes on its command line: flags, options that take a value, and a count of
-/// positionals. Built by a caller with `Spec::new` and the builder methods, then read by `parse`.
+/// positionals. Built by a caller with `Spec::new` and the builder methods, read by `parse`, and
+/// shown by `usage`.
 ///
-/// A long name is written without its leading `--`. When two declarations share a long name or a
-/// short letter, the first one declared, flag or option, is the one an argument reaches.
+/// A long name is written without its leading `--`. A long name and a short letter each stay with
+/// the first declaration that has them: `flag` and `option` ignore a declaration whose long name
+/// an earlier one has, and keep one with a new long name but without a letter an earlier one has,
+/// so that `parse`, `Matches`, and `usage` always agree on what a name or a letter reaches.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Spec {
     pub(crate) declarations: Vec<Declaration>,
@@ -46,24 +49,33 @@ impl Spec {
     pub fn new() -> Spec {
         Spec {
             declarations: Vec::new(),
-            positionals: Positionals { name: String::from("ARG"), min: 0, max: Some(0) },
+            positionals: Positionals { name: String::new(), min: 0, max: Some(0) },
         }
     }
 
-    /// The spec with one more flag: `--long`, and `-short` when a letter is given. `help` is
-    /// the line the usage text shows for it.
+    /// The spec with one more flag: `--long`, and `-short` with its letter. `help` is the line
+    /// the usage text shows for it. A long name or a letter declared already stays with the first
+    /// declaration, as the doc of `Spec` says.
     pub fn flag(self, long: &str, short: Option<char>, help: &str) -> Spec {
         self.declare(long, short, Kind::Flag, help)
     }
 
     /// The spec with one more option that takes a value: `--long value`, `--long=value`, and
-    /// `-s value` or `-svalue` when a short letter is given. `value_name` names the value in
-    /// the usage text, such as `FILE`, and `help` is the line it shows for the option.
+    /// `-s value` or `-svalue` with its letter. `value_name` names the value in the usage text,
+    /// such as `FILE`, and `help` is the line it shows for the option. A long name or a letter
+    /// declared already stays with the first declaration, as the doc of `Spec` says.
     pub fn option(self, long: &str, short: Option<char>, value_name: &str, help: &str) -> Spec {
         self.declare(long, short, Kind::Option { value_name: String::from(value_name) }, help)
     }
 
     fn declare(mut self, long: &str, short: Option<char>, kind: Kind, help: &str) -> Spec {
+        if self.find_long(long).is_some() {
+            return self;
+        }
+        let short = match short {
+            Some(letter) if self.find_short(letter).is_some() => None,
+            _ => short,
+        };
         self.declarations.push(Declaration {
             long: String::from(long),
             short,
@@ -96,7 +108,7 @@ impl Spec {
         self.declarations.iter().position(|declaration| declaration.long.as_str() == long)
     }
 
-    /// The position of the first declaration with the short letter `short`.
+    /// The position of the declaration with the short letter `short`.
     pub(crate) fn find_short(&self, short: char) -> Option<usize> {
         self.declarations.iter().position(|declaration| declaration.short == Some(short))
     }

@@ -6,10 +6,12 @@ use crate::spec::{Kind, Spec};
 
 /// What `Spec::parse` found on a command line: how often each flag was given, the values of
 /// each option in the order given, and the positionals. A name is a long name without `--`; a
-/// name the spec does not declare reads as never given, and of two declarations with one name
-/// the first declared is the one read.
+/// name the spec does not declare reads as never given. A spec holds each long name once, as the
+/// doc of `Spec` says, so a name reads what the arguments gave its declaration.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Matches {
+    /// One slot per declaration, at its index in `Spec::declarations`, with its long name; the
+    /// `Kind` of the declaration sets the variant, which the parser relies on.
     pub(crate) given: Vec<(String, Given)>,
     pub(crate) positionals: Vec<String>,
 }
