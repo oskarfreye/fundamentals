@@ -15,10 +15,10 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    `Hash` stand for the loose traits, which meet no lawful bound. `std::lang::rust::native` holds the lawful traits of
    the same names: import them from there, so that a derive gives the lawful ones, and write no impl of them by hand,
    since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`, `BTreeMap`, sets, heap)
-   is part of a public type. A type derives fewer of them in three cases, and the package README names it: the compiler
-   takes no lawful derive, such as for a type that holds an `f64`; a derived order would mislead, such as the order of
-   the bits of a float, which is no order of numbers; or the type holds a secret, such as a keyed state, which derives
-   no comparison, no hash, and no `Debug`.
+   is part of a public type. A type derives fewer of them, or no `Debug`, only where the compiler takes no lawful
+   derive, such as for a type that holds an `f64`, or where the derived impl would be wrong for the type, such as an
+   order of the bits of a float or the comparison, the hash, and the `Debug` of a secret; the package README names
+   which and why.
 3. **No `unsafe`, no dependency outside `std` and sibling packages, and bad input is an `Err`** of an error type of
    the package, never a panic: an enum, or a struct where every fault has the same fields, with a kind once it has
    more than one fault. A parser bounds its work against hostile input.
@@ -31,7 +31,6 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
 5. **No `proof` key in a manifest** until a verified build accepted that version.
 6. **No `minimumReleaseAgeExclude` in any manifest.** bell reads it only in the root project of an install, so in a
    package it does nothing. The README shows the line a project of a user adds.
-7. **Versions start at 0.1.0.** Under 0.x a minor may break.
 
 Every public item has a doc comment. A package that depends on a sibling takes it by path and by version, such as
 `{ "path": "../sha2", "version": "^0.1.0" }`, since a publish needs the version.
