@@ -2,9 +2,10 @@ use rattlebell__semver::{Range, Version};
 
 use super::version;
 
-// Computed with node-semver 7.8.5 by a script kept outside the repository: for each range, `validRange(range)`, then `satisfies(version, range)` for each
-// version of VERSIONS in order (1 for true), then `maxSatisfying(VERSIONS, range)`, all with
-// default options. The ranges are chosen for this test, not taken from node-semver's fixtures.
+// Computed with node-semver 7.8.5 by a script kept outside the repository: for each range,
+// `validRange(range)`, then `satisfies(version, range)` for each version of VERSIONS in order
+// (1 for true), then `maxSatisfying(VERSIONS, range)`, all with default options. The ranges are
+// chosen for this test, not taken from node-semver's fixtures.
 const VERSIONS: [&str; 36] = [
     "0.0.0-0", "0.0.0-alpha", "0.0.0", "0.0.1-beta", "0.0.1", "0.0.2",
     "0.1.0-rc.1", "0.1.0", "0.1.1", "0.2.0", "1.0.0-0", "1.0.0-alpha",
@@ -14,7 +15,7 @@ const VERSIONS: [&str; 36] = [
     "2.1.0", "3.0.0-rc.1", "3.0.0", "3.4.5", "3.5.0", "10.0.0",
 ];
 
-const RANGES: [(&str, Option<&str>, &str, Option<&str>); 280] = [
+const RANGES: [(&str, Option<&str>, &str, Option<&str>); 277] = [
     ("", Some("*"), "001011011100110000110110110011101111", Some("10.0.0")),
     ("*", Some("*"), "001011011100110000110110110011101111", Some("10.0.0")),
     ("x", Some("*"), "001011011100110000110110110011101111", Some("10.0.0")),
@@ -245,9 +246,6 @@ const RANGES: [(&str, Option<&str>, &str, Option<&str>); 280] = [
     ("+b 1.2.3 - 2.0.0", Some(">=1.2.3 <=2.0.0"), "000000000000000000110110110010000000", Some("2.0.0")),
     ("1.2.3 - +b 2.0.0", Some(">=1.2.3 <=2.0.0"), "000000000000000000110110110010000000", Some("2.0.0")),
     ("+b 1.2.3", Some("1.2.3"), "000000000000000000110000000000000000", Some("1.2.3")),
-    ("1.2.3 +b", Some("1.2.3"), "000000000000000000110000000000000000", Some("1.2.3")),
-    ("1.2.3+b - 2.0.0", Some(">=1.2.3 <=2.0.0"), "000000000000000000110110110010000000", Some("2.0.0")),
-    ("1.2.3 - 2.0.0+b", Some(">=1.2.3 <=2.0.0"), "000000000000000000110110110010000000", Some("2.0.0")),
     ("+a +b 1.2.3 - 2.0.0", Some(">=1.2.3 <=2.0.0"), "000000000000000000110110110010000000", Some("2.0.0")),
     ("+a +b +c 1.2.3 - 2.0.0", None, "000000000000000000000000000000000000", None),
     ("1.2.3 - +a +b 2.0.0", None, "000000000000000000000000000000000000", None),

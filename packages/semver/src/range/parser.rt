@@ -183,10 +183,11 @@ fn parse_alternative(text: &PlacedText) -> Result<ComparatorSet, RangeError> {
 
 /// The two ends of an alternative that is a hyphen range, node-semver's HYPHENRANGE: two partial
 /// versions around ` - `, with one space on each side, and the index after the second; `None` for
-/// any other alternative. HYPHENRANGE takes one space before the first end, and that end's prefix
-/// may hold more.
+/// any other alternative. HYPHENRANGE takes one space before the first end; node-semver then writes
+/// the prefix of each end after its operator, and COMPARATORTRIM drops one more space there, so one
+/// space before each prefix is skipped too.
 fn hyphen_partials(bytes: &[u8]) -> Option<(Partial, Partial, usize)> {
-    let (from, from_end) = parse_partial(bytes, after_one_space(bytes, 0)).ok()?;
+    let (from, from_end) = parse_partial(bytes, after_one_space(bytes, after_one_space(bytes, 0))).ok()?;
     let has_dash = from_end + 3 <= bytes.len()
         && bytes[from_end] == b' '
         && bytes[from_end + 1] == b'-'
@@ -194,7 +195,7 @@ fn hyphen_partials(bytes: &[u8]) -> Option<(Partial, Partial, usize)> {
     if !has_dash {
         return None;
     }
-    let (to, to_end) = parse_partial(bytes, from_end + 3).ok()?;
+    let (to, to_end) = parse_partial(bytes, after_one_space(bytes, from_end + 3)).ok()?;
     // Removing build metadata can leave one space at the end too, which HYPHENRANGE takes.
     if to_end < bytes.len() && (to_end + 1 < bytes.len() || bytes[to_end] != b' ') {
         return None;
