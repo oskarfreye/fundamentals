@@ -57,8 +57,6 @@ export const saveChangelog = async (packageName, changelog) =>
   await writeFile(findPackageFilePath(packageName, 'CHANGELOG.md'), changelog);
 };
 
-// { isLoaded: true, manifest: { name, version } }, or { isLoaded: false, failure } with the failure
-// 'manifest-missing' or 'manifest-malformed'.
 export const loadManifest = async (packageName) =>
 {
   const manifestText = await loadOptionalText(findPackageFilePath(packageName, 'rattlebell.json'));
@@ -76,6 +74,19 @@ export const loadManifest = async (packageName) =>
   }
 
   return { isLoaded: true, manifest: { name: manifest.name, version: manifest.version } };
+};
+
+export const formatManifestFailure = (packageName, failure) =>
+{
+  switch (failure)
+  {
+    case 'manifest-missing':
+      return `packages/${packageName}/rattlebell.json does not exist`;
+    case 'manifest-malformed':
+      return `packages/${packageName}/rattlebell.json is no JSON object with a name and a version`;
+    default:
+      throw new Error(`No text for the failure ${failure}.`);
+  }
 };
 
 // The newest first.

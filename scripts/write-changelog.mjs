@@ -2,28 +2,22 @@ import {
   findUnreleasedChanges,
   formatChangelogHead,
   formatChangelogSection,
+  formatGroupHeading,
   hasChangelogSection,
   insertChangelogSection,
 } from './release/changelog.mjs';
-import { loadChangelog, loadManifest, loadMergedPullRequests, saveChangelog } from './release/checkout.mjs';
+import {
+  formatManifestFailure,
+  loadChangelog,
+  loadManifest,
+  loadMergedPullRequests,
+  saveChangelog,
+} from './release/checkout.mjs';
 
 const refuse = (message) =>
 {
   console.error(`write-changelog.mjs: ${message}`);
   process.exitCode = 1;
-};
-
-const formatManifestFailure = (packageName, failure) =>
-{
-  switch (failure)
-  {
-    case 'manifest-missing':
-      return `packages/${packageName}/rattlebell.json does not exist`;
-    case 'manifest-malformed':
-      return `packages/${packageName}/rattlebell.json is no JSON object with a name and a version`;
-    default:
-      throw new Error(`No text for the failure ${failure}.`);
-  }
 };
 
 const writeChangelog = async () =>
@@ -64,7 +58,7 @@ const writeChangelog = async () =>
   });
   const section = formatChangelogSection({
     version: manifest.version,
-    entries: changes.entries,
+    changes: changes,
     crateName: manifest.name,
   });
 
@@ -93,7 +87,7 @@ const writeChangelog = async () =>
   {
     console.log('');
     console.log(
-      `#${pullRequest.number} ${pullRequest.title}: its summary holds a mark of Markdown, so it got no line. Write its line into the section of ${manifest.version} by hand, without the marks and ending in (#${pullRequest.number}), so that the next run takes it as released.`,
+      `#${pullRequest.number} ${pullRequest.title}: its summary holds a mark of Markdown, so it got no line. Write its line by hand into the section of ${manifest.version} under ${formatGroupHeading(pullRequest.group)}, adding that heading where the section lacks it, without the marks and ending in (#${pullRequest.number}), so that the next run takes it as released.`,
     );
     process.exitCode = 1;
   }

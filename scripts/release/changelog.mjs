@@ -1,8 +1,11 @@
 import { hasSummaryMarkup, parsePullRequestTitle } from './pull-request-title.mjs';
 
+// A breaking title goes to this group, whatever its type.
+const breakingGroup = { name: 'breaking', heading: 'Breaking changes' };
+
 // The groups in the order a section lists them. A type no group names gives no entry.
 const changelogGroups = [
-  { name: 'breaking', heading: 'Breaking changes', type: null },
+  breakingGroup,
   { name: 'features', heading: 'Features', type: 'feat' },
   { name: 'performance', heading: 'Performance', type: 'perf' },
   { name: 'fixes', heading: 'Fixes', type: 'fix' },
@@ -71,7 +74,7 @@ const findChangelogGroup = (title) =>
 {
   if (title.isBreaking)
   {
-    return 'breaking';
+    return breakingGroup.name;
   }
 
   return changelogGroups.find((group) => group.type === title.type)?.name ?? null;
@@ -95,7 +98,7 @@ const findUnreleasedChange = (params) =>
 
   if (hasSummaryMarkup(parse.title.summary))
   {
-    return { isWritable: false, pullRequest: params.mergedPullRequest };
+    return { isWritable: false, pullRequest: { ...params.mergedPullRequest, group: group } };
   }
 
   return {
@@ -140,23 +143,29 @@ const formatSectionHeading = (version) =>
   return `${SECTION_HEADING_PREFIX}${version}`;
 };
 
-// Ends without a line break.
+export const formatGroupHeading = (groupName) =>
+{
+  return `### ${changelogGroups.find((group) => group.name === groupName).heading}`;
+};
+
+// changes is what findUnreleasedChanges gives. A section whose changes are all to write by hand is its heading
+// alone, which the releaser fills. Ends without a line break.
 export const formatChangelogSection = (params) =>
 {
   const heading = formatSectionHeading(params.version);
 
-  if (params.entries.length === 0)
+  if (params.changes.entries.length === 0 && params.changes.pullRequestsToWriteByHand.length === 0)
   {
     return [heading, `No change that a user of \`${params.crateName}\` notices.`].join('\n\n');
   }
 
   const groupBlocks = changelogGroups.flatMap((group) =>
   {
-    const lines = params.entries
+    const lines = params.changes.entries
       .filter((entry) => entry.group === group.name)
       .map((entry) => `- ${entry.summary} ${formatNamedNumber(entry.pullRequestNumber)}`);
 
-    return lines.length === 0 ? [] : [`### ${group.heading}`, lines.join('\n')];
+    return lines.length === 0 ? [] : [formatGroupHeading(group.name), lines.join('\n')];
   });
 
   return [heading, ...groupBlocks].join('\n\n');

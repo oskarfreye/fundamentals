@@ -29,19 +29,27 @@ commit=$(git -C "$root" rev-parse --verify --quiet "refs/tags/$tag^{commit}") ||
 git -C "$root" merge-base --is-ancestor "$commit" origin/main ||
   fail "tag $tag: its commit $commit is not on origin/main"
 
-# The order reads git and the files before it runs any module, which catches the mistake of a releaser early. It
+# The script reads git before it runs any module of the checkout, which catches the mistake of a releaser early. It
 # guards against no hostile tag: the workflow and this script come from the tagged commit too, so the reviewer of
 # the environment release does.
 manifest="$root/packages/$name/rattlebell.json"
 [ -f "$manifest" ] && [ ! -L "$manifest" ] ||
   fail "tag $tag: packages/$name/rattlebell.json does not exist or is a symlink"
 
-manifest_version=$(node -e '
-  const manifest = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
-  if (typeof manifest?.version !== "string") process.exit(1);
-  process.stdout.write(manifest.version);
-' "$manifest" 2>/dev/null) ||
-  fail "tag $tag: packages/$name/rattlebell.json is no JSON object with a version"
+# Prints the version, or the failure text of loadManifest with exit 1.
+manifest_version=$(node --input-type=module -e '
+  import { pathToFileURL } from "node:url";
+  const [module, name] = process.argv.slice(1);
+  const { formatManifestFailure, loadManifest } = await import(pathToFileURL(module));
+  const manifestLoad = await loadManifest(name);
+  if (manifestLoad.isLoaded) {
+    process.stdout.write(manifestLoad.manifest.version);
+  } else {
+    process.stdout.write(formatManifestFailure(name, manifestLoad.failure));
+    process.exitCode = 1;
+  }
+' "$root/scripts/release/checkout.mjs" "$name") ||
+  fail "tag $tag: $manifest_version"
 [ "$manifest_version" = "$version" ] ||
   fail "tag $tag: packages/$name/rattlebell.json has the version $manifest_version, not $version"
 

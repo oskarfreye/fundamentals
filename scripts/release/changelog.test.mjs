@@ -10,6 +10,7 @@ import {
   findUnreleasedChanges,
   formatChangelogHead,
   formatChangelogSection,
+  formatGroupHeading,
   hasChangelogSection,
   insertChangelogSection,
   mergeLogArguments,
@@ -41,11 +42,6 @@ const buildChanges = (pullRequests) =>
     mergedPullRequests: buildMergedPullRequests(pullRequests),
     packageName: 'hex',
   });
-};
-
-const buildEntries = (pullRequests) =>
-{
-  return buildChanges(pullRequests).entries;
 };
 
 // Git takes its repository from a variable such as GIT_DIR before the folder it runs in, so the test passes on none
@@ -247,7 +243,7 @@ describe('findUnreleasedChanges', () =>
       ]),
       {
         entries: [{ group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 7 }],
-        pullRequestsToWriteByHand: [{ number: 8, title: 'fix(hex): accept `<` before a digit' }],
+        pullRequestsToWriteByHand: [{ number: 8, title: 'fix(hex): accept `<` before a digit', group: 'fixes' }],
       },
     );
   });
@@ -256,7 +252,7 @@ describe('findUnreleasedChanges', () =>
   {
     const section = formatChangelogSection({
       version: '0.2.1',
-      entries: buildEntries([{ number: 2, title: 'feat(hex): decode upper case digits' }]),
+      changes: buildChanges([{ number: 2, title: 'feat(hex): decode upper case digits' }]),
       crateName: 'rattlebell__hex',
     });
 
@@ -279,7 +275,7 @@ describe('formatChangelogSection', () =>
 {
   it('lists the entries under the heading of their group, the groups in their order', () =>
   {
-    const entries = buildEntries([
+    const changes = buildChanges([
       { number: 7, title: 'fix(hex): refuse an odd count of digits' },
       { number: 6, title: 'feat(hex): decode upper case digits' },
       { number: 5, title: 'refactor(hex)!: rename the error kind' },
@@ -288,7 +284,7 @@ describe('formatChangelogSection', () =>
     ]);
 
     assert.equal(
-      formatChangelogSection({ version: '0.3.0', entries: entries, crateName: 'rattlebell__hex' }),
+      formatChangelogSection({ version: '0.3.0', changes: changes, crateName: 'rattlebell__hex' }),
       [
         '## 0.3.0',
         '',
@@ -315,9 +311,31 @@ describe('formatChangelogSection', () =>
   it('says that a release without an entry changed nothing for a user of the package', () =>
   {
     assert.equal(
-      formatChangelogSection({ version: '0.3.1', entries: [], crateName: 'rattlebell__hex' }),
+      formatChangelogSection({
+        version: '0.3.1',
+        changes: { entries: [], pullRequestsToWriteByHand: [] },
+        crateName: 'rattlebell__hex',
+      }),
       ['## 0.3.1', '', 'No change that a user of `rattlebell__hex` notices.'].join('\n'),
     );
+  });
+
+  it('gives the heading alone to a release whose only change is to write by hand', () =>
+  {
+    const changes = buildChanges([{ number: 8, title: 'fix(hex): accept `<` before a digit' }]);
+
+    assert.equal(
+      formatChangelogSection({ version: '0.3.2', changes: changes, crateName: 'rattlebell__hex' }),
+      '## 0.3.2',
+    );
+  });
+});
+
+describe('formatGroupHeading', () =>
+{
+  it('gives the heading of a group as a section writes it', () =>
+  {
+    assert.equal(formatGroupHeading('fixes'), '### Fixes');
   });
 });
 
