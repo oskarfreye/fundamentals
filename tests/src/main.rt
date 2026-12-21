@@ -4,8 +4,10 @@
 //! its first failed check. Exit 0 means every package passed.
 
 mod hex;
+mod json;
 mod lawful;
 
 fn main() {
     hex::run();
+    json::run();
 }

@@ -9,6 +9,9 @@
   "dependencies": {
     "rattlebell__hex": {
       "path": "../packages/hex"
+    },
+    "rattlebell__json": {
+      "path": "../packages/json"
     }
   }
 }
