@@ -7,6 +7,7 @@ impl Config {
     /// last one or two bytes two or three symbols, padded with `=` when the config pads.
     pub fn encode(&self, bytes: &[u8]) -> String {
         let symbols = self.alphabet.symbols();
+        // Four symbols per three bytes, and four more for the last one or two bytes.
         let mut text = String::with_capacity(bytes.len() / 3 * 4 + 4);
         for chunk in bytes.chunks(3) {
             let mut group: u32 = 0;

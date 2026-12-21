@@ -23,6 +23,7 @@ impl Config {
     ///    `DecodeError::NonZeroTrailingBits`.
     pub fn decode(&self, text: &str) -> Result<Vec<u8>, DecodeError> {
         let text = text.as_bytes();
+        // Three bytes per four symbols, and two more for a last group of two or three symbols without padding.
         let mut bytes = Vec::with_capacity(text.len() / 4 * 3 + 2);
         let mut group: u32 = 0;
         let mut symbols = 0;
@@ -39,8 +40,10 @@ impl Config {
                 group = 0;
             }
         }
-        self.check_padding(text, symbols)?;
+        self.check_length_and_padding(text, symbols)?;
         let tail = symbols % 4;
+        // A tail of one symbol was refused above as `InvalidLength`. `spare_bits` counts the bits of the last
+        // symbol past the last byte: 4 after two symbols, 2 after three.
         if tail > 1 {
             let spare_bits = (2 * (4 - tail)) as u32;
             check_trailing_bits(text, symbols - 1, group & ((1 << spare_bits) - 1))?;
@@ -49,8 +52,9 @@ impl Config {
         Ok(bytes)
     }
 
-    /// Checks the part of `text` from the first `=`, at `symbols`, to its end.
-    fn check_padding(&self, text: &[u8], symbols: usize) -> Result<(), DecodeError> {
+    /// Checks what the `symbols` before the first `=` leave: that only `=` follow them, that their
+    /// count is no multiple of four plus one, and that the `=` are those the config demands.
+    fn check_length_and_padding(&self, text: &[u8], symbols: usize) -> Result<(), DecodeError> {
         for (offset, &byte) in text[symbols..].iter().enumerate() {
             if byte == PAD {
                 continue;

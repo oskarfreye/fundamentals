@@ -27,7 +27,8 @@ assert_eq!(decode("Zh=="), Err(DecodeError::NonZeroTrailingBits { index: 1, byte
 - `STANDARD`: the standard alphabet with padding. `URL_SAFE_NO_PAD`: the URL-safe alphabet without padding.
 - `Alphabet`, with the lawful `Eq`, `Ord`, and `Hash`: `Standard` (`+`, `/`) or `UrlSafe` (`-`, `_`).
 - `DecodeError`, with `Display` and the lawful `Eq`, `Ord`, and `Hash`; the first check that fails is reported:
-  - `InvalidByte { index, byte }`: a byte outside the alphabet, or one after the padding that is no `=`.
+  - `InvalidByte { index, byte }`: a byte neither in the alphabet nor `=`; after the first `=`, only when it is the
+    first byte there that is no `=`.
   - `MisplacedPadding { index }`: a symbol follows the `=` at `index`.
   - `InvalidLength { symbols }`: the symbols leave one over a multiple of four, which no encoding writes.
   - `UnexpectedPadding { index }`: padding in a config without it.
@@ -39,7 +40,8 @@ assert_eq!(decode("Zh=="), Err(DecodeError::NonZeroTrailingBits { index: 1, byte
 
 - No whitespace or line break is skipped, so MIME text with line breaks every 76 symbols is refused.
 - No other alphabet and no lenient mode: a text that is not canonical in its config is an `Err`.
-- The work is linear in the length of the text, and `decode` allocates at most three bytes per four of the text.
+- The work is linear in the length of the text. `decode` reserves three bytes per four bytes of the text and two more
+  for a last group without padding; `encode` reserves four symbols per three bytes and four more for the last group.
 
 ## License
 
