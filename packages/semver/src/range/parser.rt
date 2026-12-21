@@ -185,8 +185,7 @@ fn parse_alternative(text: &PlacedText) -> Result<ComparatorSet, RangeError> {
 /// before an end, as in `+b 1 - 2`. HYPHENRANGE takes one space before the first end; node-semver
 /// then writes the prefix of each end after its operator, and COMPARATORTRIM drops one more space
 /// there, so one space before each prefix is skipped too. A further space joins the prefix of the
-/// end: a full end refuses it, and a partial end, which node-semver builds again from its parts,
-/// passes, as node-semver answers.
+/// end, which `hyphen_range` judges.
 fn hyphen_partials(bytes: &[u8]) -> Option<(Partial, Partial, usize, usize)> {
     let from_start = after_one_space(bytes, after_one_space(bytes, 0));
     let (from, from_end) = parse_partial(bytes, from_start).ok()?;
