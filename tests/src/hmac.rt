@@ -3,8 +3,8 @@
 //! The known answers are the seven test cases of RFC 4231 for HMAC-SHA-224, HMAC-SHA-256,
 //! HMAC-SHA-384, and HMAC-SHA-512: case 5 is the tag truncated to 128 bits, and cases 6 and 7 have
 //! a key longer than a block. The answers at the edges of the block are keys of n bytes 0xaa with
-//! the message "abc". Python's `hmac.new(key, data, name).hexdigest()` printed both tables, and
-//! the first equals the RFC.
+//! the message "abc". Python's `hmac.new(key, data, name).hexdigest()` printed the four tables of
+//! RFC 4231 and the two tables of the key edges, and the four equal the RFC.
 
 use rattlebell__hex::encode;
 use rattlebell__hmac::{Hmac, TagMismatch};
@@ -15,8 +15,8 @@ use crate::lawful;
 /// The index of test case 5 of RFC 4231 in `rfc4231_cases`, whose tag the RFC truncates.
 const TRUNCATED_CASE: usize = 4;
 
-/// The length in hexadecimal digits of the truncated tag of test case 5: 128 bits.
-const TRUNCATED_DIGITS: usize = 32;
+/// The length in bytes of the truncated tag of test case 5: 128 bits.
+const TRUNCATED_LEN: usize = 16;
 
 /// RFC 4231, HMAC-SHA-224 of test cases 1 to 7.
 const SHA224_ANSWERS: [&str; 7] = [
@@ -87,6 +87,8 @@ pub fn run() {
     check_hash_function::<Sha512>(SHA512_ANSWERS, &SHA512_KEY_EDGES);
 
     assert_eq!(format!("{}", TagMismatch), "the tag does not match the message");
+    // TagMismatch has one value, so `lawful::holds_laws`, which needs a greater one, cannot take it
+    // (rule 4); the three laws are checked one by one on that value.
     assert!(lawful::is_same(&TagMismatch, &TagMismatch));
     assert!(!lawful::is_less(&TagMismatch, &TagMismatch));
     assert!(lawful::hashes_alike(&TagMismatch, &TagMismatch));
@@ -140,15 +142,15 @@ fn check_rfc4231<H: Digest>(answers: [&str; 7]) {
     while index < cases.len() {
         let key = &cases[index].0;
         let data = &cases[index].1;
-        let tag = encode(Hmac::<H>::mac(key, data).as_ref());
+        let output = Hmac::<H>::mac(key, data);
+        let output_bytes: &[u8] = output.as_ref();
+        let tag = encode(output_bytes);
         let mut state = Hmac::<H>::new(key);
         state.update(data);
         assert_eq!(encode(state.finalize().as_ref()), tag);
         if index == TRUNCATED_CASE {
-            assert_eq!(&tag[0..TRUNCATED_DIGITS], answers[index]);
-            let full = Hmac::<H>::mac(key, data);
-            let full_bytes: &[u8] = full.as_ref();
-            let truncated = &full_bytes[0..TRUNCATED_DIGITS / 2];
+            let truncated = &output_bytes[0..TRUNCATED_LEN];
+            assert_eq!(encode(truncated), answers[index]);
             assert_eq!(keyed_state::<H>(key, data).verify(truncated), Err(TagMismatch));
         } else {
             assert_eq!(tag, answers[index]);
