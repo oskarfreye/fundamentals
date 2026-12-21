@@ -383,6 +383,16 @@ describe('findUnreleasedChanges of a first release', () =>
     });
   }
 
+  it('gives no entry once the section stands for a package with no pull request of a group', () =>
+  {
+    const changelog = buildChangelog(['## 0.1.0', '', '### Features', '', '- add the package rattlebell__hex']);
+
+    assert.deepEqual(buildChanges([{ number: 11, title: 'ci(hex): pin the runner' }], changelog, '0.1.0'), {
+      entries: [],
+      pullRequestsToWriteByHand: [],
+    });
+  });
+
   it('reads a release as a later one once the changelog holds the section of another version', () =>
   {
     const changelog = buildChangelog(['## 0.0.9', '', '- add the package rattlebell__hex (#1)']);
