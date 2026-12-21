@@ -56,7 +56,8 @@ impl Object {
         Members { members: &self.members, next: 0 }
     }
 
-    /// Adds a member whose key the caller has checked is not present.
+    /// Adds a member whose key the caller has checked is not present. The parser checks it against
+    /// a set of keys of its own; the doc of its `Open::Object` says why.
     pub(crate) fn push_new(&mut self, key: String, value: Value) {
         self.members.push((key, value));
     }

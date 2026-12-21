@@ -154,6 +154,8 @@ impl<'a> Cursor<'a> {
         };
         match char::from_u32(code) {
             Some(character) => Ok(character),
+            // Not reachable: the match above leaves no surrogate and nothing above 0x10FFFF. The
+            // arm stands because rule 3 allows no panic.
             None => Err(self.fault(ErrorKind::LoneSurrogate, backslash)),
         }
     }
@@ -220,6 +222,8 @@ impl<'a> Cursor<'a> {
         }
         let value = match literal.parse::<f64>() {
             Ok(value) => value,
+            // Not reachable: the grammar of the literal is checked above. The arm stands because
+            // rule 3 allows no panic.
             Err(_) => return Err(self.fault(ErrorKind::InvalidNumber, start)),
         };
         match Number::from_f64(value) {
