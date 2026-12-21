@@ -20,6 +20,11 @@
       "source": "path",
       "path": "../packages/json",
       "dependencies": []
+    },
+    "rattlebell__rand": {
+      "source": "path",
+      "path": "../packages/rand",
+      "dependencies": []
     }
   },
   "toolchain": {

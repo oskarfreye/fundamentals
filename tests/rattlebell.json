@@ -18,6 +18,9 @@
     },
     "rattlebell__json": {
       "path": "../packages/json"
+    },
+    "rattlebell__rand": {
+      "path": "../packages/rand"
     }
   }
 }

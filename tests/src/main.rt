@@ -8,10 +8,12 @@ mod datetime;
 mod hex;
 mod json;
 mod lawful;
+mod rand;
 
 fn main() {
     base64::run();
     datetime::run();
     hex::run();
     json::run();
+    rand::run();
 }
