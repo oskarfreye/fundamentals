@@ -42,8 +42,10 @@ package, so every title is a Conventional Commit with exactly one scope, which
 `.github/workflows/pull-request-title.yml` checks: `<type>(<scope>): <summary>`, all in lower case but the summary,
 with a `!` before the colon for a breaking change, such as `fix(hex): refuse an odd count of digits`.
 
-- `scripts/release/pull-request-title.mjs` names the types and what a summary may not hold, and
-  `scripts/release/changelog.mjs` the types the changelog takes and the group of each.
+- `scripts/release/pull-request-title.mjs` names the types, and `scripts/release/changelog.mjs` the types the changelog
+  takes and the group of each.
+- The summary holds none of the marks `summaryMarkupMarks` in `scripts/release/pull-request-title.mjs` lists, also not
+  inside backticks, since the changelog shows it as Markdown.
 - The scope is the name of the package, its folder under `packages/`, when a user of that package notices the change,
   wherever its code lies. Else it is the part the change works on, such as `ci`, `release`, or `tests`.
 - A change that the users of several packages notice gets a pull request of its own per package, since a title has one

@@ -1,7 +1,6 @@
-import { parsePullRequestTitle, summaryMarkupPattern } from './pull-request-title.mjs';
+import { hasSummaryMarkup, parsePullRequestTitle } from './pull-request-title.mjs';
 
-// The groups in the order a section lists them. A breaking title goes to the group without a type, whatever its
-// type, and a type no group names gives no entry.
+// The groups in the order a section lists them. A type no group names gives no entry.
 const changelogGroups = [
   { name: 'breaking', heading: 'Breaking changes', type: null },
   { name: 'features', heading: 'Features', type: 'feat' },
@@ -70,14 +69,15 @@ export const findNamedPullRequestNumbers = (changelog) =>
 
 const findChangelogGroup = (title) =>
 {
-  const group = title.isBreaking
-    ? changelogGroups.find((candidate) => candidate.type === null)
-    : changelogGroups.find((candidate) => candidate.type === title.type);
+  if (title.isBreaking)
+  {
+    return 'breaking';
+  }
 
-  return group?.name ?? null;
+  return changelogGroups.find((group) => group.type === title.type)?.name ?? null;
 };
 
-const toChangelogEntry = (params) =>
+const findUnreleasedChange = (params) =>
 {
   const parse = parsePullRequestTitle(params.mergedPullRequest.title);
 
@@ -93,22 +93,35 @@ const toChangelogEntry = (params) =>
     return null;
   }
 
-  return { group: group, summary: parse.title.summary, pullRequestNumber: params.mergedPullRequest.number };
+  if (hasSummaryMarkup(parse.title.summary))
+  {
+    return { isWritable: false, pullRequest: params.mergedPullRequest };
+  }
+
+  return {
+    isWritable: true,
+    entry: { group: group, summary: parse.title.summary, pullRequestNumber: params.mergedPullRequest.number },
+  };
 };
 
-// The merged pull requests of the package that the changelog does not name yet.
-export const findUnreleasedEntries = (params) =>
+// The merged pull requests of the package that the changelog does not name yet: an entry for each, but a pull request
+// whose summary holds a mark of Markdown, whose line a releaser writes by hand.
+export const findUnreleasedChanges = (params) =>
 {
   const namedNumbers = findNamedPullRequestNumbers(params.changelog);
+  const changes = params.mergedPullRequests
+    .filter((mergedPullRequest) => !namedNumbers.has(mergedPullRequest.number))
+    .flatMap((mergedPullRequest) =>
+    {
+      const change = findUnreleasedChange({ mergedPullRequest: mergedPullRequest, packageName: params.packageName });
 
-  return params.mergedPullRequests.flatMap((mergedPullRequest) =>
-  {
-    const entry = namedNumbers.has(mergedPullRequest.number)
-      ? null
-      : toChangelogEntry({ mergedPullRequest: mergedPullRequest, packageName: params.packageName });
+      return change === null ? [] : [change];
+    });
 
-    return entry === null ? [] : [entry];
-  });
+  return {
+    entries: changes.filter((change) => change.isWritable).map((change) => change.entry),
+    pullRequestsToWriteByHand: changes.filter((change) => !change.isWritable).map((change) => change.pullRequest),
+  };
 };
 
 // The text of a changelog that holds no section yet.
@@ -127,13 +140,6 @@ const formatSectionHeading = (version) =>
   return `${SECTION_HEADING_PREFIX}${version}`;
 };
 
-// The writer also reads a title that never passed the check of its pull request, so it escapes what the check
-// refuses, and the backslash, which would undo an escape.
-export const escapeSummaryMarkup = (summary) =>
-{
-  return summary.replace(/\\/gu, '\\\\').replace(summaryMarkupPattern, '\\$&');
-};
-
 // Ends without a line break.
 export const formatChangelogSection = (params) =>
 {
@@ -148,7 +154,7 @@ export const formatChangelogSection = (params) =>
   {
     const lines = params.entries
       .filter((entry) => entry.group === group.name)
-      .map((entry) => `- ${escapeSummaryMarkup(entry.summary)} ${formatNamedNumber(entry.pullRequestNumber)}`);
+      .map((entry) => `- ${entry.summary} ${formatNamedNumber(entry.pullRequestNumber)}`);
 
     return lines.length === 0 ? [] : [`### ${group.heading}`, lines.join('\n')];
   });

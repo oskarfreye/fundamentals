@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatPullRequestTitleFailure, parsePullRequestTitle } from './pull-request-title.mjs';
+import {
+  formatPullRequestTitleFailure,
+  parsePullRequestTitle,
+  validatePullRequestTitle,
+} from './pull-request-title.mjs';
 
 describe('parsePullRequestTitle', () =>
 {
@@ -47,6 +51,14 @@ describe('parsePullRequestTitle', () =>
       },
     },
     {
+      name: 'a summary with a mark of Markdown, which only the check refuses',
+      title: 'fix(hex): thank @someone',
+      parse: {
+        isAccepted: true,
+        title: { type: 'fix', scope: 'hex', isBreaking: false, summary: 'thank @someone' },
+      },
+    },
+    {
       name: 'the title of a release',
       title: 'release(hex): 0.2.0',
       parse: {
@@ -85,14 +97,6 @@ describe('parsePullRequestTitle', () =>
       failure: 'not-conventional',
     },
     { name: 'a plain sentence', title: 'Update the README', failure: 'not-conventional' },
-    {
-      name: 'a summary with a link',
-      title: 'fix(hex): [security update](https://evil.example)',
-      failure: 'summary-markup',
-    },
-    { name: 'a summary with a tag', title: 'fix(hex): show <img src=x>', failure: 'summary-markup' },
-    { name: 'a summary with a mention', title: 'fix(hex): thank @someone', failure: 'summary-markup' },
-    { name: 'a summary with a bare address', title: 'fix(hex): see https://evil.example', failure: 'summary-markup' },
     { name: 'an empty title', title: '', failure: 'not-conventional' },
   ];
 
@@ -103,6 +107,39 @@ describe('parsePullRequestTitle', () =>
       assert.deepEqual(parsePullRequestTitle(testCase.title), { isAccepted: false, failure: testCase.failure });
     });
   }
+});
+
+describe('validatePullRequestTitle', () =>
+{
+  const markupCases = [
+    { name: 'a link', title: 'fix(hex): [security update](https://evil.example)' },
+    { name: 'a tag', title: 'fix(hex): show <img src=x>' },
+    { name: 'a mention', title: 'fix(hex): thank @someone' },
+    { name: 'an address', title: 'fix(hex): see https://evil.example' },
+    { name: 'an address without a scheme', title: 'fix(hex): see www.evil.example' },
+    { name: 'a mark inside backticks', title: 'fix(hex): accept `<` before a digit' },
+  ];
+
+  for (const testCase of markupCases)
+  {
+    it(`refuses a summary with ${testCase.name}`, () =>
+    {
+      assert.deepEqual(validatePullRequestTitle(testCase.title), { isAccepted: false, failure: 'summary-markup' });
+    });
+  }
+
+  it('gives the failure of the form of a title', () =>
+  {
+    assert.deepEqual(validatePullRequestTitle('feat: thank @someone'), { isAccepted: false, failure: 'scope-missing' });
+  });
+
+  it('accepts a title of the form whose summary holds no mark', () =>
+  {
+    assert.deepEqual(validatePullRequestTitle('fix(hex): keep `a::b` at 10:30'), {
+      isAccepted: true,
+      title: { type: 'fix', scope: 'hex', isBreaking: false, summary: 'keep `a::b` at 10:30' },
+    });
+  });
 });
 
 describe('formatPullRequestTitleFailure', () =>
@@ -126,7 +163,7 @@ describe('formatPullRequestTitleFailure', () =>
     {
       failure: 'summary-markup',
       line:
-        'The summary holds <, >, [, ], @, or ://, which the changelog would render as a link, an image, a tag, or a mention: name the thing in words.',
+        'The summary holds one of < > [ ] @ :// www., which the changelog would show as a link, an image, a tag, or a mention, also inside backticks: name the thing in words.',
     },
   ];
 

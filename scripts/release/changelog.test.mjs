@@ -6,9 +6,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
-  escapeSummaryMarkup,
   findNamedPullRequestNumbers,
-  findUnreleasedEntries,
+  findUnreleasedChanges,
   formatChangelogHead,
   formatChangelogSection,
   hasChangelogSection,
@@ -35,13 +34,18 @@ const buildMergedPullRequests = (pullRequests) =>
   return parseMergeLog(pullRequests.map(buildPullRequestMerge).join(''));
 };
 
-const buildEntries = (pullRequests) =>
+const buildChanges = (pullRequests) =>
 {
-  return findUnreleasedEntries({
+  return findUnreleasedChanges({
     changelog: '',
     mergedPullRequests: buildMergedPullRequests(pullRequests),
     packageName: 'hex',
   });
+};
+
+const buildEntries = (pullRequests) =>
+{
+  return buildChanges(pullRequests).entries;
 };
 
 // Git takes its repository from a variable such as GIT_DIR before the folder it runs in, so the test passes on none
@@ -58,7 +62,12 @@ const gitEnvironment = {
 
 const runGit = (repositoryFolder, gitArguments) =>
 {
-  return execFileSync('git', gitArguments, { cwd: repositoryFolder, encoding: 'utf8', env: gitEnvironment });
+  return execFileSync('git', gitArguments, {
+    cwd: repositoryFolder,
+    encoding: 'utf8',
+    env: gitEnvironment,
+    stdio: 'pipe',
+  });
 };
 
 describe('mergeLogArguments', () =>
@@ -69,8 +78,7 @@ describe('mergeLogArguments', () =>
 
     try
     {
-      runGit(repositoryFolder, ['init', '--quiet']);
-      runGit(repositoryFolder, ['symbolic-ref', 'HEAD', 'refs/heads/main']);
+      runGit(repositoryFolder, ['init', '--quiet', '--initial-branch=main']);
       runGit(repositoryFolder, ['commit', '--quiet', '--allow-empty', '--message', 'chore(repo): start']);
       runGit(repositoryFolder, ['branch', 'release/next']);
       runGit(repositoryFolder, ['checkout', '--quiet', '-b', 'feat/hex-upper']);
@@ -184,11 +192,11 @@ describe('findNamedPullRequestNumbers', () =>
   });
 });
 
-describe('findUnreleasedEntries', () =>
+describe('findUnreleasedChanges', () =>
 {
   it('gives an entry for each title of the scope of the package that the changelog reads', () =>
   {
-    const entries = findUnreleasedEntries({
+    const changes = findUnreleasedChanges({
       changelog: '# Changelog',
       mergedPullRequests: buildMergedPullRequests([
         { number: 9, title: 'refactor(hex)!: rename the error kind' },
@@ -199,12 +207,15 @@ describe('findUnreleasedEntries', () =>
       packageName: 'hex',
     });
 
-    assert.deepEqual(entries, [
-      { group: 'breaking', summary: 'rename the error kind', pullRequestNumber: 9 },
-      { group: 'performance', summary: 'decode in one pass', pullRequestNumber: 8 },
-      { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 7 },
-      { group: 'features', summary: 'decode upper case digits', pullRequestNumber: 5 },
-    ]);
+    assert.deepEqual(changes, {
+      entries: [
+        { group: 'breaking', summary: 'rename the error kind', pullRequestNumber: 9 },
+        { group: 'performance', summary: 'decode in one pass', pullRequestNumber: 8 },
+        { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 7 },
+        { group: 'features', summary: 'decode upper case digits', pullRequestNumber: 5 },
+      ],
+      pullRequestsToWriteByHand: [],
+    });
   });
 
   const skippedCases = [
@@ -213,15 +224,33 @@ describe('findUnreleasedEntries', () =>
     { name: 'a title of a type the changelog does not read', title: 'refactor(hex): give the table one home' },
     { name: 'a title without a scope', title: 'feat: decode upper case digits' },
     { name: 'a title without the form', title: 'Update the README' },
+    { name: 'a title of another package with a mark of Markdown', title: 'fix(sha2): thank @someone' },
   ];
 
   for (const testCase of skippedCases)
   {
-    it(`gives no entry for ${testCase.name}`, () =>
+    it(`gives neither an entry nor a pull request to write by hand for ${testCase.name}`, () =>
     {
-      assert.deepEqual(buildEntries([{ number: 6, title: testCase.title }]), []);
+      assert.deepEqual(buildChanges([{ number: 6, title: testCase.title }]), {
+        entries: [],
+        pullRequestsToWriteByHand: [],
+      });
     });
   }
+
+  it('gives a title of the package with a mark of Markdown as a pull request to write by hand, not as an entry', () =>
+  {
+    assert.deepEqual(
+      buildChanges([
+        { number: 8, title: 'fix(hex): accept `<` before a digit' },
+        { number: 7, title: 'fix(hex): refuse an odd count of digits' },
+      ]),
+      {
+        entries: [{ group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 7 }],
+        pullRequestsToWriteByHand: [{ number: 8, title: 'fix(hex): accept `<` before a digit' }],
+      },
+    );
+  });
 
   it('gives no entry for a pull request whose line formatChangelogSection wrote', () =>
   {
@@ -231,7 +260,7 @@ describe('findUnreleasedEntries', () =>
       crateName: 'rattlebell__hex',
     });
 
-    const entries = findUnreleasedEntries({
+    const changes = findUnreleasedChanges({
       changelog: insertChangelogSection(formatChangelogHead('rattlebell__hex'), section),
       mergedPullRequests: buildMergedPullRequests([
         { number: 25, title: 'fix(hex): refuse an odd count of digits' },
@@ -240,7 +269,9 @@ describe('findUnreleasedEntries', () =>
       packageName: 'hex',
     });
 
-    assert.deepEqual(entries, [{ group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 25 }]);
+    assert.deepEqual(changes.entries, [
+      { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 25 },
+    ]);
   });
 });
 
@@ -286,43 +317,6 @@ describe('formatChangelogSection', () =>
     assert.equal(
       formatChangelogSection({ version: '0.3.1', entries: [], crateName: 'rattlebell__hex' }),
       ['## 0.3.1', '', 'No change that a user of `rattlebell__hex` notices.'].join('\n'),
-    );
-  });
-});
-
-describe('escapeSummaryMarkup', () =>
-{
-  const cases = [
-    {
-      name: 'a link',
-      summary: '[security update](https://evil.example)',
-      escaped: '\\[security update\\](https\\://evil.example)',
-    },
-    { name: 'a tag', summary: 'show <img src=x>', escaped: 'show \\<img src=x\\>' },
-    { name: 'a mention', summary: 'thank @someone', escaped: 'thank \\@someone' },
-    { name: 'a backslash that would undo an escape', summary: 'keep \\<b>', escaped: 'keep \\\\\\<b\\>' },
-    {
-      name: 'code in backticks and a colon before no //',
-      summary: 'keep `a::b` at 10:30',
-      escaped: 'keep `a::b` at 10:30',
-    },
-  ];
-
-  for (const testCase of cases)
-  {
-    it(`escapes ${testCase.name}`, () =>
-    {
-      assert.equal(escapeSummaryMarkup(testCase.summary), testCase.escaped);
-    });
-  }
-
-  it('escapes the summary of a line of a section', () =>
-  {
-    const entries = [{ group: 'fixes', summary: 'thank @someone', pullRequestNumber: 4 }];
-
-    assert.equal(
-      formatChangelogSection({ version: '0.1.1', entries: entries, crateName: 'rattlebell__hex' }),
-      ['## 0.1.1', '', '### Fixes', '', '- thank \\@someone (#4)'].join('\n'),
     );
   });
 });

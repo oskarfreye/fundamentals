@@ -28,6 +28,24 @@ const loadOptionalText = async (path) =>
   }
 };
 
+// null for a text that is no JSON.
+const parseOptionalJson = (text) =>
+{
+  try
+  {
+    return JSON.parse(text);
+  }
+  catch (e)
+  {
+    if (e instanceof SyntaxError)
+    {
+      return null;
+    }
+
+    throw e;
+  }
+};
+
 // null when the package has no changelog yet.
 export const loadChangelog = async (packageName) =>
 {
@@ -39,24 +57,25 @@ export const saveChangelog = async (packageName, changelog) =>
   await writeFile(findPackageFilePath(packageName, 'CHANGELOG.md'), changelog);
 };
 
-// { name, version }, or null when the package has no manifest.
+// { isLoaded: true, manifest: { name, version } }, or { isLoaded: false, failure } with the failure
+// 'manifest-missing' or 'manifest-malformed'.
 export const loadManifest = async (packageName) =>
 {
   const manifestText = await loadOptionalText(findPackageFilePath(packageName, 'rattlebell.json'));
 
   if (manifestText === null)
   {
-    return null;
+    return { isLoaded: false, failure: 'manifest-missing' };
   }
 
-  const manifest = JSON.parse(manifestText);
+  const manifest = parseOptionalJson(manifestText);
 
-  if (typeof manifest.name !== 'string' || typeof manifest.version !== 'string')
+  if (typeof manifest?.name !== 'string' || typeof manifest.version !== 'string')
   {
-    throw new Error(`packages/${packageName}/rattlebell.json lacks a name or a version.`);
+    return { isLoaded: false, failure: 'manifest-malformed' };
   }
 
-  return { name: manifest.name, version: manifest.version };
+  return { isLoaded: true, manifest: { name: manifest.name, version: manifest.version } };
 };
 
 // The newest first.

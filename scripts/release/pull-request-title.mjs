@@ -13,13 +13,13 @@ const pullRequestTitleTypes = [
   'release',
 ];
 
+// The marks by which a summary would turn into a link, an image, a tag, or a mention in a changelog that GitHub
+// renders. They count inside backticks too.
+const summaryMarkupMarks = ['<', '>', '[', ']', '@', '://', 'www.'];
+
 // Exactly one scope: the changelog of a package takes a title by its scope, so a list such as hex,sha2 has no form
 // here. A scope admits what a package folder admits, and the hyphen of a part such as node-24.
 const titlePattern = /^(?<type>[a-z]+)(?:\((?<scope>[a-z0-9_-]+)\))?(?<breaking>!)?: (?<summary>\S.*)$/u;
-
-// The characters by which a summary would turn into a link, an image, a tag, or a mention in a changelog that GitHub
-// renders, the colon only before //. A backtick stays, since a summary names code.
-export const summaryMarkupPattern = /[<>[\]@]|:(?=\/\/)/gu;
 
 export const parsePullRequestTitle = (title) =>
 {
@@ -40,11 +40,6 @@ export const parsePullRequestTitle = (title) =>
     return { isAccepted: false, failure: 'scope-missing' };
   }
 
-  if (groups.summary.search(summaryMarkupPattern) !== -1)
-  {
-    return { isAccepted: false, failure: 'summary-markup' };
-  }
-
   return {
     isAccepted: true,
     title: {
@@ -54,6 +49,24 @@ export const parsePullRequestTitle = (title) =>
       summary: groups.summary,
     },
   };
+};
+
+export const hasSummaryMarkup = (summary) =>
+{
+  return summaryMarkupMarks.some((mark) => summary.includes(mark));
+};
+
+// The check of the title of a pull request: its form, then that its summary holds no mark.
+export const validatePullRequestTitle = (title) =>
+{
+  const parse = parsePullRequestTitle(title);
+
+  if (parse.isAccepted && hasSummaryMarkup(parse.title.summary))
+  {
+    return { isAccepted: false, failure: 'summary-markup' };
+  }
+
+  return parse;
 };
 
 export const formatPullRequestTitleFailure = (failure) =>
@@ -67,7 +80,7 @@ export const formatPullRequestTitleFailure = (failure) =>
     case 'scope-missing':
       return 'The title names no scope: write <type>(<scope>): <summary>, with the name of the package as the scope when a user of that package notices the change, else with the part the change works on, such as ci, release, or tests.';
     case 'summary-markup':
-      return 'The summary holds <, >, [, ], @, or ://, which the changelog would render as a link, an image, a tag, or a mention: name the thing in words.';
+      return `The summary holds one of ${summaryMarkupMarks.join(' ')}, which the changelog would show as a link, an image, a tag, or a mention, also inside backticks: name the thing in words.`;
     default:
       throw new Error(`No text for the failure ${failure}.`);
   }
