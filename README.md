@@ -47,8 +47,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-`pnpm-lock.yaml` holds the integrity of bell. `pnpm-workspace.yaml` exempts that exact bell version from the minimum
-release age of pnpm, which holds back a version younger than a day; the line can go once bell is older than that.
+`pnpm-lock.yaml` holds the integrity of bell.
 
 `pnpm run check` is `scripts/check.sh`, whose header says what it holds. bell runs no `#[test]` functions, so the tests
 are a program: the first failed assertion ends it.
