@@ -183,9 +183,10 @@ fn parse_alternative(text: &PlacedText) -> Result<ComparatorSet, RangeError> {
 
 /// The two ends of an alternative that is a hyphen range, node-semver's HYPHENRANGE: two partial
 /// versions around ` - `, with one space on each side, and the index after the second; `None` for
-/// any other alternative.
+/// any other alternative. HYPHENRANGE takes one space before the first end, and that end's prefix
+/// may hold more.
 fn hyphen_partials(bytes: &[u8]) -> Option<(Partial, Partial, usize)> {
-    let (from, from_end) = parse_partial(bytes, 0).ok()?;
+    let (from, from_end) = parse_partial(bytes, after_one_space(bytes, 0)).ok()?;
     let has_dash = from_end + 3 <= bytes.len()
         && bytes[from_end] == b' '
         && bytes[from_end + 1] == b'-'
@@ -194,6 +195,7 @@ fn hyphen_partials(bytes: &[u8]) -> Option<(Partial, Partial, usize)> {
         return None;
     }
     let (to, to_end) = parse_partial(bytes, from_end + 3).ok()?;
+    // Removing build metadata can leave one space at the end too, which HYPHENRANGE takes.
     if to_end < bytes.len() && (to_end + 1 < bytes.len() || bytes[to_end] != b' ') {
         return None;
     }
@@ -316,7 +318,7 @@ fn form_at_start(text: &[u8]) -> (Form, usize) {
 /// The comparators that one comparator of the range stands for; none for any version.
 fn comparators_of(word: &[u8]) -> Result<Vec<Comparator>, RangeErrorKind> {
     let (form, start) = form_at_start(word);
-    let (partial, end) = parse_partial(word, start).map_err(kind_of)?;
+    let (partial, end) = parse_partial(word, start).map_err(range_error_kind)?;
     if end < word.len() {
         return Err(RangeErrorKind::InvalidComparator);
     }
@@ -327,7 +329,7 @@ fn comparators_of(word: &[u8]) -> Result<Vec<Comparator>, RangeErrorKind> {
     }
 }
 
-fn kind_of(error: VersionError) -> RangeErrorKind {
+fn range_error_kind(error: VersionError) -> RangeErrorKind {
     match error {
         VersionError::NumberTooLarge { .. } => RangeErrorKind::NumberTooLarge,
         _ => RangeErrorKind::InvalidComparator,
