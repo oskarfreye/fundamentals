@@ -46,7 +46,7 @@ hold applies here.
 | `tests`                           | `fundamentals_tests`, the one private test program of every package                        |
 | `tests/src/<name>.rt`             | the checks of one package against known answers                                            |
 | `scripts/check.sh`                | the check that builds and tests, the same on a machine and in CI                           |
-| `scripts/check-verified-build.sh` | the verified build of every package, the same on a machine and in CI                       |
+| `scripts/check-verified-build.sh` | the verified build of every package and the test program, the same on a machine and in CI  |
 | `scripts/release`                 | the changelog and the title check of a pull request, with their tests                      |
 | `package.json`                    | pins the bell that builds, tests, and publishes, on every machine and in CI                |
 | `.tool-versions`                  | pins Node.js and pnpm                                                                      |
@@ -75,11 +75,9 @@ The verified build is a second check:
 scripts/check-verified-build.sh
 ```
 
-It runs `bell check` over every package and the test program in the image rattlebell.com checks a published version
-in, with the bell of that image and the toolchain `tests/rattlebell.json` pins, and passes only when bell accepts each
-of them. It needs Docker on an x86-64 machine with AVX2, and fetches the toolchain and its proof kit, about 450 MB, on
-each run; [Checking](https://rattlebell.com/docs/checking) says what the build costs the machine. On another machine,
-the run of CI on your pull request gives the verdict.
+The header of the script says what it runs. It needs Docker on an x86-64 machine with AVX2, and fetches the toolchain
+and its proof kit, about 450 MB, on each run; [Checking](https://rattlebell.com/docs/checking) says what the build costs
+the machine. On another machine, the run of CI on your pull request gives the verdict.
 
 ## Releasing a package
 

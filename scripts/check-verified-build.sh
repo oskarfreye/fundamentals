@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The verified build of every package and of the test program: bell check in the image rattlebell.com checks a
-# published version in, with the bell and the Bazel of that image. It needs Docker on an x86-64 machine with AVX2,
-# and the network. The checkout is mounted read-only: the build runs on a copy inside the container, with
-# tests/rattlebell.lock as it is committed. The arguments go to bell check, and once the installs are through, the
-# exit status is the one of bell check, which https://rattlebell.com/docs/checking explains under "Exit status".
+# The verified build of every package and of the test program: bell check in the image rattlebell.com checks a published
+# version in, with the bell and the Bazel of that image and the toolchain tests/rattlebell.json pins. The checkout is
+# mounted read-only: the build runs on a copy inside the container, with tests/rattlebell.lock as it stands. The
+# arguments go to bell check, and once the installs are through, the exit status is the one of bell check, which
+# https://rattlebell.com/docs/checking explains under "Exit status".
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
