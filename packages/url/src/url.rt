@@ -38,8 +38,10 @@ impl fmt::Debug for UserInfo {
 /// another.
 ///
 /// `Display` writes the user info in full, a password in it included, so a caller must not log a
-/// URL that may carry one; `Debug` shows it as `***`. `ParseError::InvalidByte` shows the one byte
-/// it refused.
+/// URL that may carry one; `Debug` shows it as `***`. A `ParseError::InvalidByte` of any part may
+/// show a byte of a password, since a password that holds `@`, `/`, `?`, or `#` unescaped leaves
+/// its rest to the host, the port, the path, the query, or the fragment, as in
+/// `http://user:pa#ss@host`, whose `p` is refused as a byte of the port.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Url {
     pub(crate) scheme: Option<String>,

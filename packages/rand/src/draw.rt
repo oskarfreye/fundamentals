@@ -58,8 +58,8 @@ impl Xoshiro256StarStar {
 
     /// Shuffles `items` in place by Fisher and Yates, so each order is as likely.
     ///
-    /// It draws one value of `0..=i` for each `i` from the last index down to 1, by the method
-    /// of `in_range_inclusive`. A slice of no or one element stays as it is and draws nothing.
+    /// It draws one value of `0..=i` for each `i` from the last index down to 1, by `below`, the
+    /// method of the ranges. A slice of no or one element stays as it is and draws nothing.
     pub fn shuffle<T>(&mut self, items: &mut [T]) {
         let mut last = items.len();
         while last > 1 {
@@ -73,6 +73,7 @@ impl Xoshiro256StarStar {
     /// reject of Lemire (2019): the high word of `next_u64() * span`, redrawn while its low word
     /// falls below `2^64 mod span`, which leaves each value the same count of words.
     fn below(&mut self, span: u64) -> u64 {
+        // `wrapping_neg` gives `2^64 - span`, which leaves `2^64 mod span` after `% span`.
         let rejected_below = span.wrapping_neg() % span;
         loop {
             let product = self.next_u64() as u128 * span as u128;

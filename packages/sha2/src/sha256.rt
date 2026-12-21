@@ -39,6 +39,9 @@ const SHA224_INITIAL: [u32; 8] = [
     0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4,
 ];
 
+/// The state of SHA-224 and SHA-256: 8 words of 32 bits over blocks of `BLOCK_BYTES` bytes.
+type Engine = crate::block::Engine<[u32; 8], BLOCK_BYTES>;
+
 /// SHA-256 of FIPS 180-4: a digest of 32 bytes over blocks of 64 bytes.
 ///
 /// A value is a hash in progress: `update` takes the message in parts of any length, and
@@ -95,9 +98,6 @@ impl Digest for Sha224 {
         digest
     }
 }
-
-/// The state of SHA-224 and SHA-256: 8 words of 32 bits over blocks of `BLOCK_BYTES` bytes.
-type Engine = crate::block::Engine<[u32; 8], BLOCK_BYTES>;
 
 impl Compress for [u32; 8] {
     const LENGTH_FIELD_BYTES: usize = 8;

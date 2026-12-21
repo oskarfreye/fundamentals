@@ -22,7 +22,9 @@ pub enum EncodeSet {
     /// with `Unreserved`.
     PathSegment,
     /// Keeps what a query takes (section 3.4) except `&`, `=`, and `+`, so the text stays one
-    /// name or value of a `name=value` pair.
+    /// name or value of a `name=value` pair. It writes a space as `%20`; `form_encode` is the form
+    /// encoding of HTML, which writes it as `+` and keeps fewer bytes. `form_decode` reads the
+    /// pairs of either back.
     QueryComponent,
 }
 

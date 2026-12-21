@@ -4,9 +4,11 @@ use rattlebell__datetime::{parse_rfc3339, DateTime, FieldError, ParseError, Rang
 
 use crate::lawful;
 
-/// Seconds since the epoch, the RFC 3339 text, the weekday, and the day of the year. The table was
-/// made by a script, outside the repository, that reads each text with the `Date` of JavaScript,
-/// whose calendar is the proleptic Gregorian one in UTC for the years 0000 to 9999.
+/// Seconds since the epoch, the RFC 3339 text, the weekday, and the day of the year. Each row is
+/// made again in Node from its text with the `Date` of JavaScript, whose calendar is the proleptic
+/// Gregorian one in UTC for the years 0000 to 9999: the seconds are `Date.parse(text) / 1000`, the
+/// weekday is `new Date(text).getUTCDay()` with 0 for Sunday, and the day of the year is
+/// `Math.floor((Date.parse(text) - Date.parse(text.slice(0, 4) + "-01-01T00:00:00Z")) / 86400000) + 1`.
 const KNOWN: [(i64, &str, Weekday, u16); 16] = [
     (-62167219200, "0000-01-01T00:00:00Z", Weekday::Saturday, 1),
     (-62162078400, "0000-02-29T12:00:00Z", Weekday::Tuesday, 60),
@@ -26,6 +28,15 @@ const KNOWN: [(i64, &str, Weekday, u16); 16] = [
     (253402300799, "9999-12-31T23:59:59Z", Weekday::Friday, 365),
 ];
 
+/// The examples of RFC 3339, section 5.8, that name an instant: the text, the seconds since the
+/// epoch, and the nanosecond. The seconds are `Math.floor(Date.parse(text) / 1000)` in Node, and the
+/// nanosecond is the fraction of the text.
+const RFC_EXAMPLES: [(&str, i64, u32); 3] = [
+    ("1985-04-12T23:20:50.52Z", 482_196_050, 520_000_000),
+    ("1996-12-19T16:39:57-08:00", 851_042_397, 0),
+    ("1937-01-01T12:00:27.87+00:20", -1_041_337_173, 870_000_000),
+];
+
 /// The weekdays from 0000-01-01, a Saturday, onwards.
 const WEEK_FROM_FIRST_DAY: [Weekday; 7] = [
     Weekday::Saturday,
@@ -42,6 +53,7 @@ const LAST_SECONDS: i64 = 253_402_300_799;
 
 pub fn run() {
     known_answers();
+    rfc_examples();
     calendar_edges();
     fractions();
     offsets();
@@ -72,6 +84,18 @@ fn known_answers() {
         assert_eq!(instant.weekday(), weekday);
         assert_eq!(instant.day_of_year(), day_of_year);
     }
+}
+
+/// The examples of RFC 3339, section 5.8. Its two leap seconds, the same instant in UTC and at
+/// -08:00, are refused.
+fn rfc_examples() {
+    for (text, seconds, nanosecond) in RFC_EXAMPLES {
+        let instant = at(text);
+        assert_eq!(instant.unix_seconds(), seconds);
+        assert_eq!(instant.nanosecond(), nanosecond);
+    }
+    assert_eq!(parse_rfc3339("1990-12-31T23:59:60Z"), Err(ParseError::LeapSecond { index: 17 }));
+    assert_eq!(parse_rfc3339("1990-12-31T15:59:60-08:00"), Err(ParseError::LeapSecond { index: 17 }));
 }
 
 fn calendar_edges() {

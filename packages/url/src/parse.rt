@@ -42,7 +42,7 @@ pub fn parse(text: &str) -> Result<Url, ParseError> {
         index = query_end;
     }
     let mut fragment = None;
-    if index < end {
+    if index < end && bytes[index] == b'#' {
         check_part(bytes, index + 1, end, Part::Fragment, is_query_byte)?;
         fragment = Some(String::from(&text[index + 1..end]));
     }

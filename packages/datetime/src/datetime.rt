@@ -1,5 +1,9 @@
 #![dialect(Rust)]
 
+//! `DateTime`, an instant in UTC, with its constructors from fields, from Unix seconds, and from a
+//! `SystemTime`, its accessors, and the errors of its constructors. Its `Display`, RFC 3339 text,
+//! stands in `rfc3339.rt` beside the parser.
+
 use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -15,7 +19,8 @@ const LAST_YEAR: u16 = 9999;
 /// 9999-12-31T23:59:59.999999999Z, the years RFC 3339 can write.
 ///
 /// Every value is a valid instant, since each constructor refuses a field out of range. The order is
-/// the order in time. A minute has 60 seconds, as Unix time counts them, so there is no leap second.
+/// the order in time, because the derived `Ord` compares the fields in the order they are declared,
+/// from the year to the nanosecond. A minute has 60 seconds, as Unix time counts them, so there is no leap second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DateTime {
     year: u16,

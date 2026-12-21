@@ -17,7 +17,8 @@ const OUTER_PAD: u8 = 0x5c;
 /// `new` keys it, `update` takes the next part of the message, and `finalize` answers the tag
 /// of every part taken, in order. How the message is split changes nothing. `Clone` copies a
 /// state in progress, so one keyed prefix can be continued in two ways. RFC 2104 needs a hash
-/// function whose output is no longer than its block, `H::OUTPUT_LEN <= H::BLOCK_LEN`.
+/// function whose output is no longer than its block, `H::OUTPUT_LEN <= H::BLOCK_LEN`; that rule
+/// is part of the contract of `Digest` in `rattlebell__sha2`, which every implementation promises.
 ///
 /// The state is derived from the key, so it has no `Debug`, no comparison, and no `Hash`: none
 /// could show, compare, or hash it without telling something of the key. Check a received tag
@@ -90,6 +91,7 @@ fn key_block<H: Digest>(key: &[u8]) -> Vec<u8> {
     } else {
         key.to_vec()
     };
+    // The contract of `Digest` holds `OUTPUT_LEN <= BLOCK_LEN`, so this only pads and never cuts.
     block.resize(H::BLOCK_LEN, 0);
     block
 }

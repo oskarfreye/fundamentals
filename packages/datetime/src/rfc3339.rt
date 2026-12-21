@@ -171,7 +171,8 @@ impl<'a> Cursor<'a> {
         Ok(value)
     }
 
-    /// The nanoseconds of the digits after the dot: one at least, the tenth and later ones cut.
+    /// The nanoseconds of the digits after the dot: one at least, the tenth and later ones cut. After
+    /// the ninth digit `place` stays 0, so each later digit adds nothing.
     fn fraction(&mut self) -> Result<u32, ParseError> {
         let mut nanosecond = 0;
         let mut place = NANOSECONDS_PER_SECOND / 10;

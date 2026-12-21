@@ -63,6 +63,8 @@ pub fn parse_with(text: &str, limits: Limits) -> Result<Value, ParseError> {
 enum Open {
     Array(Vec<Value>),
     /// An object, the keys it holds so far, and the key of the member whose value is being read.
+    /// The parser keeps the keys in a set of its own because the lookup of `Object` is linear, so
+    /// checking each key there would cost n squared for an object of n keys from a hostile text.
     Object { members: Object, keys: BTreeSet<String>, key: String },
 }
 
