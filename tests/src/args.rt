@@ -84,6 +84,15 @@ fn flags() {
     );
     assert_eq!(parse(&flag_first, &["--out", "-o"]).unwrap().count("out"), 2);
     assert_eq!(parse(&flag_first, &["--out", "-o"]).unwrap().value("out"), None);
+
+    let short_on_ignored = Spec::new().flag("out", None, "A").option("out", Some('o'), "FILE", "B");
+    assert!(lawful::is_same(&short_on_ignored, &Spec::new().flag("out", None, "A")));
+    assert_eq!(parse(&short_on_ignored, &["-o", "x"]).unwrap_err(), unknown(0, "-o", "-o"));
+    assert_eq!(parse(&short_on_ignored, &["--out"]).unwrap().count("out"), 1);
+    assert_eq!(short_on_ignored.usage("x"), "usage: x [OPTIONS]\noptions:\n      --out  A\n");
+    let two_letters = Spec::new().flag("verbose", Some('v'), "").flag("verbose", Some('V'), "");
+    assert_eq!(parse(&two_letters, &["-V"]).unwrap_err(), unknown(0, "-V", "-V"));
+    assert_eq!(parse(&two_letters, &["-v", "--verbose"]).unwrap().count("verbose"), 2);
 }
 
 fn options() {

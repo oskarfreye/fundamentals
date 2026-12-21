@@ -80,8 +80,8 @@ assert_eq!(
 - `-o=val` gives `-o` the value `=val`, as getopt does.
 - `-v=x` for a flag `v` reads `=` as the next letter of the cluster and answers `UnknownOption` for `-=`.
 - `Matches` is read by name, so a misspelled name reads as never given: 0 or `None`.
-- Two declarations with the same long name or short letter are not refused: the first declared, flag or option, is the
-  one an argument reaches and the one `Matches` reads.
+- A spec holds each long name once: `flag` and `option` ignore a declaration whose long name is declared already, as
+  the doc of `Spec` says. A short letter that two declarations share reaches the first of them.
 - The first argument that does not fit ends the parse. The work is linear in the length of the arguments times the
   number of declarations, and the matches hold no more than the arguments.
 

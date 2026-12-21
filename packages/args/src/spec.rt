@@ -7,10 +7,13 @@ use crate::matches::Matches;
 use crate::parse::parse_arguments;
 
 /// What a program takes on its command line: flags, options that take a value, and a count of
-/// positionals. Built by a caller with `Spec::new` and the builder methods, then read by `parse`.
+/// positionals. Built by a caller with `Spec::new` and the builder methods, read by `parse`, and
+/// shown by `usage`.
 ///
-/// A long name is written without its leading `--`. When two declarations share a long name or a
-/// short letter, the first one declared, flag or option, is the one an argument reaches.
+/// A long name is written without its leading `--`, and a spec holds each long name once: `flag`
+/// and `option` ignore a declaration whose long name an earlier one has, so an argument and
+/// `Matches` always reach the same declaration. A short letter that two declarations share
+/// reaches the first of them; the later one stays reachable by its long name.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Spec {
     pub(crate) declarations: Vec<Declaration>,
@@ -46,24 +49,29 @@ impl Spec {
     pub fn new() -> Spec {
         Spec {
             declarations: Vec::new(),
-            positionals: Positionals { name: String::from("ARG"), min: 0, max: Some(0) },
+            positionals: Positionals { name: String::new(), min: 0, max: Some(0) },
         }
     }
 
     /// The spec with one more flag: `--long`, and `-short` when a letter is given. `help` is
-    /// the line the usage text shows for it.
+    /// the line the usage text shows for it. The spec is unchanged when `long` is declared
+    /// already.
     pub fn flag(self, long: &str, short: Option<char>, help: &str) -> Spec {
         self.declare(long, short, Kind::Flag, help)
     }
 
     /// The spec with one more option that takes a value: `--long value`, `--long=value`, and
     /// `-s value` or `-svalue` when a short letter is given. `value_name` names the value in
-    /// the usage text, such as `FILE`, and `help` is the line it shows for the option.
+    /// the usage text, such as `FILE`, and `help` is the line it shows for the option. The spec
+    /// is unchanged when `long` is declared already.
     pub fn option(self, long: &str, short: Option<char>, value_name: &str, help: &str) -> Spec {
         self.declare(long, short, Kind::Option { value_name: String::from(value_name) }, help)
     }
 
     fn declare(mut self, long: &str, short: Option<char>, kind: Kind, help: &str) -> Spec {
+        if self.find_long(long).is_some() {
+            return self;
+        }
         self.declarations.push(Declaration {
             long: String::from(long),
             short,
