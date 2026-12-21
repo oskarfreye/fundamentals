@@ -21,6 +21,9 @@
     },
     "rattlebell__rand": {
       "path": "../packages/rand"
+    },
+    "rattlebell__sha2": {
+      "path": "../packages/sha2"
     }
   }
 }
