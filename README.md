@@ -9,7 +9,7 @@ program needs on day one and `std` lacks. Each folder of `packages/` is one pack
 - **No contracts and no proofs so far.** No function states a contract, so no theorem covers what it returns, also
   where `bell check`, the verified build of bell, accepts the package. Contracts and proofs come as later versions of
   each package, and the README of each package says what that means for a caller today.
-- **Nothing is published yet.**
+- **Published.** Each package is on rattlebell.com from the first release its `CHANGELOG.md` names.
 - **Versions start at 0.1.0.** Under 0.x a minor version may break the API.
 
 ## Using a version early
