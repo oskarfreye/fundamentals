@@ -34,13 +34,15 @@ assert_eq!(parse("http://a b/"), Err(ParseError::InvalidByte { part: Part::Host,
   - `join(&self, reference: &Url) -> Url`: the strict resolution of section 5.2, dot segments removed by 5.2.4.
 - `Host`: `Ipv4(Ipv4Addr)`, `Ipv6(Ipv6Addr)` (of `std::net`), `Future(String)` for an IPvFuture literal,
   `Name(String)` for a registered name.
-- `ParseError`, with `Display` and the lawful traits; each names the `Part` or the offset:
+- `ParseError`, with `Display` and the lawful traits; each has the offset of its fault, and those about a byte or an
+  escape name the `Part`:
   - `InvalidByte { part, offset, byte }`: a byte the part does not take.
   - `InvalidPercentEscape { part, offset }`: a `%` without two hexadecimal digits.
   - `InvalidIpLiteral { offset }`: brackets around no IPv6 address or IPvFuture, or no closing `]`.
   - `PortOutOfRange { offset }`: a port above 65535.
 - `percent_encode(bytes: &[u8], set: EncodeSet) -> String` over `EncodeSet::Unreserved`, `PathSegment`, and
-  `QueryComponent`; escapes in upper case.
+  `QueryComponent`; escapes in upper case. `QueryComponent` writes a space as `%20`, `form_encode` is the form
+  encoding of HTML with `+`, and `form_decode` reads the pairs of either back.
 - `percent_decode(text: &str) -> Result<Vec<u8>, EscapeError>`: escapes of either case; `EscapeError { offset }` is
   the first `%` without two hexadecimal digits.
 - `form_decode(text: &str) -> Result<Vec<(String, String)>, FormDecodeError>` and
@@ -61,7 +63,9 @@ assert_eq!(parse("http://a b/"), Err(ParseError::InvalidByte { part: Part::Host,
 - Digits and dots that are no IPv4 address, such as `256.0.0.1` or `01.2.3.4`, are a registered name, as the RFC reads
   them.
 - `Display` writes the user info in full, a password in it included, so do not log a `Url` that may carry one;
-  `Debug` shows the user info as `***`. `ParseError::InvalidByte` shows the one byte it refused.
+  `Debug` shows the user info as `***`. A `ParseError::InvalidByte` of any part may show a byte of a password, since
+  a password that holds `@`, `/`, `?`, or `#` unescaped leaves its rest to the host, the port, the path, the query,
+  or the fragment, as in `http://user:pa#ss@host`, whose `p` is refused as a byte of the port.
 - No host is normalised or decoded, so equality of a `Host` or of `host_str()` must not decide access (an allow list,
   a block list, a guard against requests to inner addresses). A resolver reads alike what this package keeps apart:
   `%6Cocalhost` and `LOCALHOST` against `localhost`, `a.b.` against `a.b`, `127.1` and `0x7f.1` (names here, not

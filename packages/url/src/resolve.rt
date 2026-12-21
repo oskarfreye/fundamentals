@@ -70,10 +70,13 @@ fn merge(base: &Url, path: &str) -> String {
     merged
 }
 
-/// Section 5.2.4: `path` without its `.` and `..` segments, step by step as the RFC writes it.
+/// Section 5.2.4: `path` without its `.` and `..` segments, by the rules A to E of step 2, which
+/// each branch names.
 ///
-/// The output keeps the start of each segment it took, so removing the last one is a truncation
-/// and the work stays linear in the length of the path.
+/// The RFC replaces a prefix `/./` or `/../` of the input with `/`; a branch here skips all but
+/// the last `/`, which leaves that replacement in the input. The output keeps the start of each
+/// segment it took, so removing the last one is a truncation and the work stays linear in the
+/// length of the path.
 fn remove_dot_segments(path: &str) -> String {
     let input = path.as_bytes();
     let mut output = String::with_capacity(input.len());
@@ -82,22 +85,30 @@ fn remove_dot_segments(path: &str) -> String {
     while index < input.len() {
         let rest = &input[index..input.len()];
         if rest.starts_with(b"../") {
+            // A: remove the prefix `../`.
             index += 3;
         } else if rest.starts_with(b"./") || rest.starts_with(b"/./") {
+            // A: remove the prefix `./`; B: replace the prefix `/./` with `/`.
             index += 2;
         } else if is_exactly(rest, b"/.") {
+            // B: replace `/.` with `/`, then E moves it.
             push_segment(&mut output, &mut starts, "/");
             index = input.len();
         } else if rest.starts_with(b"/../") {
+            // C: replace the prefix `/../` with `/` and remove the last segment of the output.
             pop_segment(&mut output, &mut starts);
             index += 3;
         } else if is_exactly(rest, b"/..") {
+            // C: replace `/..` with `/` and remove the last segment of the output;
+            // then E moves the `/`.
             pop_segment(&mut output, &mut starts);
             push_segment(&mut output, &mut starts, "/");
             index = input.len();
         } else if is_exactly(rest, b".") || is_exactly(rest, b"..") {
+            // D: remove an input of `.` or `..`.
             index = input.len();
         } else {
+            // E: move the first segment, with its leading `/` if any, to the output.
             let end = find_any(input, index + 1, input.len(), b"/");
             push_segment(&mut output, &mut starts, &path[index..end]);
             index = end;

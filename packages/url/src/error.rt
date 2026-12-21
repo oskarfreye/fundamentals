@@ -3,7 +3,8 @@
 use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
-/// A part of a URI reference as section 3 names it. A `ParseError` says which part holds its fault.
+/// A part of a URI reference as section 3 names it. A `ParseError` about a byte or an escape says
+/// which part holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Part {
     /// The scheme before the first `:`, such as `http`.
