@@ -15,7 +15,7 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    `Hash` stand for the loose traits, which meet no lawful bound. `std::lang::rust::native` holds the lawful traits of
    the same names: import them from there, so that a derive gives the lawful ones, and write no impl of them by hand,
    since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`, `BTreeMap`, sets, heap)
-   is part of a public type. A type derives fewer of them, or no `Debug`, only where the compiler takes no lawful
+   is part of a public type. A type derives fewer of them, or has no `Debug`, only where the compiler takes no lawful
    derive, such as for a type that holds an `f64`, or where the derived impl would be wrong for the type, such as an
    order of the bits of a float or the comparison, the hash, and the `Debug` of a secret; the package README names
    which and why.
