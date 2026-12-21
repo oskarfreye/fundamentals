@@ -3,6 +3,7 @@
 //! The test program of the repository: one module per package, each with a `run` that panics at
 //! its first failed check. Exit 0 means every package passed.
 
+mod args;
 mod base64;
 mod checksum;
 mod datetime;
@@ -14,6 +15,7 @@ mod rand;
 mod sha2;
 
 fn main() {
+    args::run();
     base64::run();
     checksum::run();
     datetime::run();
