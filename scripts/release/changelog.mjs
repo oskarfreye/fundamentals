@@ -112,12 +112,8 @@ const findPackageChanges = (mergedPullRequests, packageName) =>
   });
 };
 
-const findLaterReleaseChanges = (params) =>
+const findLaterReleaseChanges = (unreleasedChanges) =>
 {
-  const unreleasedChanges = params.packageChanges.filter(
-    (packageChange) => !params.namedNumbers.has(packageChange.pullRequest.number),
-  );
-
   return {
     entries: unreleasedChanges
       .filter((packageChange) => !hasSummaryMarkup(packageChange.summary))
@@ -140,8 +136,7 @@ const findFirstReleaseChanges = (params) =>
   const pullRequestNumbers = params.packageChanges
     .map((packageChange) => packageChange.pullRequest.number)
     .toSorted((left, right) => left - right);
-  const released = hasChangelogSection(params.changelog, params.version)
-    && pullRequestNumbers.every((pullRequestNumber) => params.namedNumbers.has(pullRequestNumber));
+  const released = hasChangelogSection(params.changelog, params.version) && params.unreleasedChanges.length === 0;
 
   if (released)
   {
@@ -172,19 +167,22 @@ export const findUnreleasedChanges = (params) =>
 {
   const packageChanges = findPackageChanges(params.mergedPullRequests, params.packageName);
   const namedNumbers = findNamedPullRequestNumbers(params.changelog);
+  const unreleasedChanges = packageChanges.filter(
+    (packageChange) => !namedNumbers.has(packageChange.pullRequest.number),
+  );
 
   if (isFirstRelease(params.changelog, params.version))
   {
     return findFirstReleaseChanges({
       packageChanges: packageChanges,
-      namedNumbers: namedNumbers,
+      unreleasedChanges: unreleasedChanges,
       changelog: params.changelog,
       version: params.version,
       crateName: params.crateName,
     });
   }
 
-  return findLaterReleaseChanges({ packageChanges: packageChanges, namedNumbers: namedNumbers });
+  return findLaterReleaseChanges(unreleasedChanges);
 };
 
 // The text of a changelog that holds no section yet.
