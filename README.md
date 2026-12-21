@@ -80,10 +80,10 @@ A package publishes after the siblings it depends on, since a publish refuses a 
 its range: sha2 before hmac. Push one release tag at a time and wait for its run to end: of the runs that wait behind a
 running publish, GitHub keeps only the newest and cancels the others.
 
-## What the owner sets up once per package
+## What the owner sets up
 
-- On rattlebell.com, a trusted publisher of the package that names the repository `rattlebell/fundamentals`, the
-  workflow `publish.yml`, and the environment `release`.
+- On rattlebell.com, once per package: a trusted publisher of the package that names the repository
+  `rattlebell/fundamentals`, the workflow `publish.yml`, and the environment `release`.
 - On GitHub, once for the repository: the environment `release`, guarded by a required reviewer.
 
 ## License
