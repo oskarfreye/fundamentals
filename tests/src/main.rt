@@ -3,11 +3,13 @@
 //! The test program of the repository: one module per package, each with a `run` that panics at
 //! its first failed check. Exit 0 means every package passed.
 
+mod base64;
 mod hex;
 mod json;
 mod lawful;
 
 fn main() {
+    base64::run();
     hex::run();
     json::run();
 }
