@@ -22,8 +22,8 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    it. Its `pub fn run()` checks known answers from the RFC or the standard of the format, and calls the helpers of
    `tests/src/lawful.rt` with each public type, so the build refuses a type that is only loose.
 5. **No `proof` key in a manifest** until a verified build accepted that version.
-6. **No `minimumReleaseAgeExclude` in any manifest.** bell reads it only in the root of an install, and every package
-   reaches the build here by path. The README shows the line a project of a user adds.
+6. **No `minimumReleaseAgeExclude` in any manifest.** bell reads it only in the root project of an install, so in a
+   package it does nothing. The README shows the line a project of a user adds.
 7. **Versions start at 0.1.0.** Under 0.x a minor may break.
 
 Every public item has a doc comment. A package that depends on a sibling takes it by path and by version, such as
@@ -37,17 +37,9 @@ Every public item has a doc comment. A package that depends on a sibling takes i
   repository, keywords), `LICENSE` with the bytes of the root `LICENSE`, `README.md`, and `src/lib.rt`.
 - In `tests/rattlebell.json`, the dependency `"rattlebell__<name>": { "path": "../packages/<name>" }`, then
   `bell install` in `tests/` to renew the lock.
-- In `tests/src/main.rt`, the line `mod <name>;` and the call `<name>::run();`, and the module `tests/src/<name>.rt`.
+- In `tests/src/main.rt`, the line `mod <name>;` and, in `main`, the call `<name>::run();` on a line of its own, and
+  the module `tests/src/<name>.rt`.
 
 ## The smallest example
 
-`packages/hex` with its tests is the smallest package that follows every rule, and the build checks it:
-
-- `packages/hex/rattlebell.json`: the manifest of a package, with no `rattle`, `proof`, or `minimumReleaseAgeExclude`.
-- `packages/hex/src/lib.rt`: a plain Rattle root with only the crate doc, `mod codec;`, and the `pub use` line (rule 1).
-- `packages/hex/src/codec.rt`: the code in the dialect; the lawful derives on the public error enum through
-  `std::lang::rust::native` (rule 2); bad input as an `Err` with the fields a caller needs, and `Display` for it
-  (rule 3); a doc comment on every public item.
-- `packages/hex/README.md`: what it is, one example, the API, and the line that it is built without proofs so far.
-- `tests/src/hex.rt`: the known answers of the RFC, the edge cases, each error with its fields, and the calls of the
-  helpers of `tests/src/lawful.rt` with the public type (rule 4).
+`packages/hex` with `tests/src/hex.rt` is the smallest package that follows every rule, and the build checks it.

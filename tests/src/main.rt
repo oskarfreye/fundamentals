@@ -8,5 +8,4 @@ mod lawful;
 
 fn main() {
     hex::run();
-    println!("hex: passed");
 }

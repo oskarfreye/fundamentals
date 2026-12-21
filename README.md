@@ -50,9 +50,8 @@ pnpm run check
 `pnpm-lock.yaml` holds the integrity of bell. `pnpm-workspace.yaml` exempts that exact bell version from the minimum
 release age of pnpm, which holds back a version younger than a day; the line can go once bell is older than that.
 
-`scripts/check.sh` checks that every package is wired into the test program and carries the root `LICENSE`, packs
-each package with the local rules of a publish, then builds the test program in `tests/` and runs it. Exit 0 is a
-pass. bell runs no `#[test]` functions, so the tests are a program: the first failed assertion ends it.
+`pnpm run check` is `scripts/check.sh`, whose header says what it holds. bell runs no `#[test]` functions, so the tests
+are a program: the first failed assertion ends it.
 
 ## Releasing a package
 
@@ -63,7 +62,8 @@ pass. bell runs no `#[test]` functions, so the tests are a program: the first fa
    trusted publisher of the package.
 
 A package publishes after the siblings it depends on, since a publish refuses a dependency with no published version in
-its range: sha2 before hmac.
+its range: sha2 before hmac. Push one release tag at a time and wait for its run to end: of the runs that wait behind a
+running publish, GitHub keeps only the newest and cancels the others.
 
 ## What the owner sets up once per package
 
