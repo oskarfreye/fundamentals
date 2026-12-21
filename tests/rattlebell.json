@@ -10,6 +10,9 @@
     "rattlebell__base64": {
       "path": "../packages/base64"
     },
+    "rattlebell__datetime": {
+      "path": "../packages/datetime"
+    },
     "rattlebell__hex": {
       "path": "../packages/hex"
     },

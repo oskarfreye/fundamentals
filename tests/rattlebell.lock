@@ -6,6 +6,11 @@
       "path": "../packages/base64",
       "dependencies": []
     },
+    "rattlebell__datetime": {
+      "source": "path",
+      "path": "../packages/datetime",
+      "dependencies": []
+    },
     "rattlebell__hex": {
       "source": "path",
       "path": "../packages/hex",
