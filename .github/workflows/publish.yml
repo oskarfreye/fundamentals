@@ -20,7 +20,7 @@ jobs:
   check:
     uses: ./.github/workflows/ci.yml
 
-  # Builds nothing and runs no built program: the job that can publish only reads git and a manifest, then publishes.
+  # Builds nothing and runs no built program: scripts/check-tag.sh checks the tag, then the job publishes.
   publish:
     needs: check
     runs-on: ubuntu-latest
