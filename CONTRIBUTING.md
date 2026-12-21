@@ -42,12 +42,12 @@ CI holds every package and the test program to `bell check`, the verified build 
 in the README says how to run it.
 
 With the bell of the image `scripts/check-verified-build.sh` runs in, which calls itself 0.3.0, the verified build
-leaves a crate undecided at a constant in two forms that `bell build` takes: a `const` whose value calls a `const fn`,
-and a `const` table whose rows name another `const`. It accepts an associated constant that names another constant, and
-a `concat!` in a `const`. The log of the build shows the fault as "the codegen interfaces don't describe" a generated
-name, "so one is out of date, or a constant needs it and the crate's rule lacks `const_eval = True`". So write such a
-value out and hold each entry by a test, as `packages/checksum/src/crc32.rt` does with `check_table_against_bit_by_bit`
-in `tests/src/checksum.rt`.
+leaves a crate undecided, and so fails, at a constant in two forms that `bell build` takes: a `const` whose value calls
+a `const fn`, and a `const` table whose rows name another `const`. It accepts an associated constant that names another
+constant, and a `concat!` in a `const`. The log of the build shows the fault as "the codegen interfaces don't describe"
+a generated name, "so one is out of date, or a constant needs it and the crate's rule lacks `const_eval = True`". So
+write such a value out and hold each entry by a test, as `packages/checksum/src/crc32.rt` does with
+`check_table_against_bit_by_bit` in `tests/src/checksum.rt`.
 
 ## The title of a pull request
 

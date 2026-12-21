@@ -32,8 +32,9 @@ jobs:
           key: rattle-toolchain-${{ runner.os }}-${{ hashFiles('tests/rattlebell.lock') }}
       - run: scripts/check.sh
 
-  # bell bounds two runs of Bazel with --timeout, the probe of its version and the build; the limit of the job lies
-  # above both, the pull of the image, and the installs, so the job does not end before bell reports.
+  # --timeout bounds each of two runs of Bazel at 1500 seconds, the probe of the version of Bazel and the build, so 50
+  # minutes together; the limit of the job leaves 10 more for the pull of the image and the installs, so the job does
+  # not end before bell reports.
   verified-build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
