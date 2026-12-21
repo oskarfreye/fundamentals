@@ -58,8 +58,5 @@ pub fn run() {
 
     let odd = DecodeError::OddLength { length: 1 };
     let invalid = DecodeError::InvalidDigit { index: 0, byte: b'g' };
-    assert!(lawful::is_same(&odd, &DecodeError::OddLength { length: 1 }));
-    assert!(!lawful::is_same(&odd, &invalid));
-    assert!(lawful::is_less(&odd, &invalid));
-    assert!(lawful::hashes_alike(&invalid, &DecodeError::InvalidDigit { index: 0, byte: b'g' }));
+    assert!(lawful::holds_laws(&odd, &DecodeError::OddLength { length: 1 }, &invalid));
 }

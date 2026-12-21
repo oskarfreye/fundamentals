@@ -1,10 +1,20 @@
 #![dialect(Rattle)]
 
-//! Generic helpers under the lawful bounds of Rattle. A test module calls each with the public
-//! types of its package, so the build refuses a type that is only loose (CONTRIBUTING, rule 2).
+//! Generic helpers under the lawful bounds of Rattle. A test module calls `holds_laws` with each public
+//! type of its package, so the build refuses a type that is only loose (CONTRIBUTING, rule 2). The three
+//! helpers it builds on check one law alone.
 
 use std::cmp::Ordering;
 use std::hash::{hash_one, Hash};
+
+/// Whether the lawful traits agree on three values of a type: `lesser` and `lesser_again`, built alike,
+/// are the same and hash alike, and `lesser` is not the same as `greater` and orders before it.
+pub fn holds_laws<T: Eq + Ord + Hash>(lesser: &T, lesser_again: &T, greater: &T) -> bool {
+    is_same(lesser, lesser_again)
+        && hashes_alike(lesser, lesser_again)
+        && !is_same(lesser, greater)
+        && is_less(lesser, greater)
+}
 
 /// Whether `left` orders before `right` under the lawful `Ord`.
 pub fn is_less<T: Ord>(left: &T, right: &T) -> bool {
