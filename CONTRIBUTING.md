@@ -1,0 +1,53 @@
+# Contributing
+
+Each package follows the rules below. They exist so that every package can later take its proofs without a change of
+shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust dialect
+(`tests/dialect/README.md`) explain the terms.
+
+## The rules of a package
+
+1. **A plain Rattle root, the code in dialect modules.** `src/lib.rt` is plain Rattle and holds only the crate doc,
+   `mod` lines, and `pub use` lines. Every other module starts with `#![dialect(Rust)]`. A plain root keeps the crate
+   confined, so it can do no IO; the dialect keeps overflow, index, and cast checked at run time, which leaves no proof
+   goal. No function is marked `#[unconfined]`. Every function is therefore partial, and the package README says so in
+   one line.
+2. **Lawful traits on every public type.** In the dialect, the names `PartialEq`, `Eq`, `PartialOrd`, `Ord`, and
+   `Hash` stand for the loose traits, which meet no lawful bound. `std::lang::rust::native` holds the lawful traits of
+   the same names: import them from there, so that a derive gives the lawful ones, and write no impl of them by hand,
+   since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`, `BTreeMap`, sets, heap)
+   is part of a public type. A type derives fewer of them in two cases, and the package README names it: the compiler
+   takes no lawful derive, such as for a type that holds an `f64`, or the type holds a secret, such as a keyed state,
+   which derives no comparison, no hash, and no `Debug`.
+3. **No `unsafe`, no dependency outside `std` and sibling packages, and bad input is an `Err`** of an error type of
+   the package, never a panic: an enum, or a struct where every fault has the same fields, with a kind once it has
+   more than one fault. A parser bounds its work against hostile input.
+4. **Tests live in `tests/src/<name>.rt`**, outside the package folder, since a pack takes every allowed file below
+   it. The module names no dialect: a submodule of `tests/src/main.rt` is in the Rust dialect with it, unless it
+   names another, as `lawful.rt` does. Its `pub fn run()` checks known answers from the RFC or the standard of the
+   format, and calls `holds_laws` of `tests/src/lawful.rt` with each public type that derives every lawful trait, so
+   the build refuses a type that is only loose. A type that derives fewer of them under rule 2, or has only one
+   value, takes the helper of each trait it derives instead.
+5. **No `proof` key in a manifest** until a verified build accepted that version.
+6. **No `minimumReleaseAgeExclude` in any manifest.** bell reads it only in the root project of an install, so in a
+   package it does nothing. The README shows the line a project of a user adds.
+7. **Versions start at 0.1.0.** Under 0.x a minor may break.
+
+Every public item has a doc comment. A package that depends on a sibling takes it by path and by version, such as
+`{ "path": "../sha2", "version": "^0.1.0" }`, since a publish needs the version.
+
+## Adding a package
+
+A package is the parts below. `scripts/check.sh` holds those its header names; the review of its pull request holds the
+rest.
+
+- `packages/<name>/`, where `rattlebell__<name>` is a package name bell takes, which `scripts/check.sh` checks, with
+  `rattlebell.json` (name `rattlebell__<name>`, version `0.1.0`, license `Apache-2.0`, the repository, keywords),
+  `LICENSE` with the bytes of the root `LICENSE`, `README.md`, and `src/lib.rt`.
+- In `tests/rattlebell.json`, the dependency `"rattlebell__<name>": { "path": "../packages/<name>" }`, then
+  `bell install` in `tests/` to renew the lock.
+- In `tests/src/main.rt`, the line `mod <name>;` and, in `main`, the call `<name>::run();` on a line of its own, and
+  the module `tests/src/<name>.rt`.
+
+## The smallest example
+
+`packages/hex` with `tests/src/hex.rt` is the smallest package that follows every rule, and the build checks it.

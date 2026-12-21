@@ -1,2 +1,91 @@
 # fundamentals
-Fundamentals for Rattle such as json, zlib, base64 &amp; so on.
+
+The first-party library packages of [rattlebell.com](https://rattlebell.com) for the language Rattle: what a new Rattle
+program needs on day one and `std` lacks. Each folder of `packages/` is one package, published under the scope
+`rattlebell` as `@rattlebell/<folder>`; its crate name is `rattlebell__<folder>`.
+
+## State
+
+- **No contracts and no proofs so far.** No function states a contract, so no theorem covers what it returns, also
+  where `bell check`, the verified build of bell, accepts the package. Contracts and proofs come as later versions of
+  each package, and the README of each package says what that means for a caller today.
+- **Nothing is published yet.**
+- **Versions start at 0.1.0.** Under 0.x a minor version may break the API.
+
+## Using a version early
+
+bell holds a new version back twice. Your project waives each hold in its root manifest, the `rattlebell.json` you
+run `bell install` in.
+
+**Until it is 72 hours old.** To take these packages at once, add this line:
+
+```json
+"minimumReleaseAgeExclude": ["rattlebell__*"]
+```
+
+**Until the platform accepted it.** rattlebell.com builds each published version itself with `bell check`. Once the
+registry checks a package, bell installs a version of it only after the platform accepted that version. To take a
+version the platform has not answered for yet, add the package with `--unsafe`, which lists it in
+`unsafeDependencies`:
+
+```sh
+bell add @rattlebell/hex --unsafe
+```
+
+A package it requires that the platform has not accepted needs an entry of its own, such as sha2 below hmac; the
+error of the install names the command. [Platform checks](https://rattlebell.com/docs/platform-checks) says what the
+platform checks and what an install takes.
+
+Inside this repository every package reaches the build by path, which names no version of the registry, so neither
+hold applies here.
+
+## Layout
+
+| Path                  | What it holds                                                            |
+| --------------------- | ------------------------------------------------------------------------ |
+| `packages/<name>`     | one package: its manifest, `LICENSE`, `README.md`, and `src/`            |
+| `tests`               | `fundamentals_tests`, the one private test program of every package       |
+| `tests/src/<name>.rt` | the checks of one package against known answers                          |
+| `scripts/check.sh`    | the one check, the same on a machine and in CI                           |
+| `package.json`        | pins bell as a dev dependency, so every machine and CI run the same bell |
+| `.tool-versions`      | pins Node.js and pnpm                                                    |
+
+`tests/rattlebell.json` pins the Rattle toolchain of the whole repository, and `tests/rattlebell.lock` its integrity.
+`bell toolchain install <commit>` in `tests/` renews the pin.
+
+## Checking it on your machine
+
+You need Node.js and pnpm in the versions of `.tool-versions`, and Docker on any machine that is not x86-64 Linux,
+since the compiler and the test program run in a container there.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run check
+```
+
+`pnpm-lock.yaml` holds the integrity of bell.
+
+`pnpm run check` is `scripts/check.sh`, whose header says what it holds. bell runs no `#[test]` functions, so the tests
+are a program: the first failed assertion ends it.
+
+## Releasing a package
+
+1. Raise the version in `packages/<name>/rattlebell.json` and merge that to `main`.
+2. Tag the commit on `main` with `<name>-v<version>`, such as `hex-v0.1.0`, and push the tag.
+3. `.github/workflows/publish.yml` runs the check of CI, then, in the environment `release`, checks the tag with
+   `scripts/check-tag.sh` and runs `bell publish` in the package folder. No token is stored: bell publishes through the
+   trusted publisher of the package.
+
+A package publishes after the siblings it depends on, since a publish refuses a dependency with no published version in
+its range: sha2 before hmac. Push one release tag at a time and wait for its run to end: of the runs that wait behind a
+running publish, GitHub keeps only the newest and cancels the others.
+
+## What the owner sets up
+
+- On rattlebell.com, once per package: a trusted publisher of the package that names the repository
+  `rattlebell/fundamentals`, the workflow `publish.yml`, and the environment `release`.
+- On GitHub, once for the repository: the environment `release`, guarded by a required reviewer.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). Each package carries its own copy.
