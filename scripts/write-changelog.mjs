@@ -62,6 +62,7 @@ const writeChangelog = async () =>
     crateName: manifest.name,
   });
 
+  // Exit 1 means that a line is left to write by hand, also after the section was written.
   if (!hasChangelogSection(changelog, manifest.version))
   {
     console.log(section);

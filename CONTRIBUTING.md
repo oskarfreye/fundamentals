@@ -40,7 +40,9 @@ Every public item has a doc comment. A package that depends on a sibling takes i
 The changelog of each package is written from the titles of the pull requests merged to `main` whose scope names the
 package, so every title is a Conventional Commit with exactly one scope, which
 `.github/workflows/pull-request-title.yml` checks: `<type>(<scope>): <summary>`, all in lower case but the summary,
-with a `!` before the colon for a breaking change, such as `fix(hex): refuse an odd count of digits`.
+with a `!` before the colon for a breaking change, such as `fix(hex): refuse an odd count of digits`. A pull request is
+merged with a merge commit, since the changelog reads the title from the merge commit `Merge pull request #<n>`: one
+merged by squash or by rebase gives no entry.
 
 - `scripts/release/pull-request-title.mjs` names the types, and `scripts/release/changelog.mjs` the types the changelog
   takes and the group of each.

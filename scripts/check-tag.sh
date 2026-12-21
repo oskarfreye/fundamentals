@@ -33,11 +33,13 @@ git -C "$root" merge-base --is-ancestor "$commit" origin/main ||
 # guards against no hostile tag: the workflow and this script come from the tagged commit too, so the reviewer of
 # the environment release does.
 manifest="$root/packages/$name/rattlebell.json"
+# A symlink would make the job that can publish read a file other than the one bell publish packs, even one outside
+# the checkout; like the rest, the refusal catches a mistake, not a hostile tag. The same holds for the changelog.
 [ -f "$manifest" ] && [ ! -L "$manifest" ] ||
   fail "tag $tag: packages/$name/rattlebell.json does not exist or is a symlink"
 
 # Prints the version, or the failure text of loadManifest with exit 1.
-manifest_version=$(node --input-type=module -e '
+version_or_failure=$(node --input-type=module -e '
   import { pathToFileURL } from "node:url";
   const [module, name] = process.argv.slice(1);
   const { formatManifestFailure, loadManifest } = await import(pathToFileURL(module));
@@ -49,9 +51,9 @@ manifest_version=$(node --input-type=module -e '
     process.exitCode = 1;
   }
 ' "$root/scripts/release/checkout.mjs" "$name") ||
-  fail "tag $tag: $manifest_version"
-[ "$manifest_version" = "$version" ] ||
-  fail "tag $tag: packages/$name/rattlebell.json has the version $manifest_version, not $version"
+  fail "tag $tag: $version_or_failure"
+[ "$version_or_failure" = "$version" ] ||
+  fail "tag $tag: packages/$name/rattlebell.json has the version $version_or_failure, not $version"
 
 changelog="$root/packages/$name/CHANGELOG.md"
 [ -f "$changelog" ] && [ ! -L "$changelog" ] ||
