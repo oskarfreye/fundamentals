@@ -16,8 +16,9 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    them by hand, since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`,
    `BTreeMap`, sets, heap) is part of a public type. Where the compiler takes no lawful derive, such as for a type that
    holds an `f64`, the package README names it.
-3. **No `unsafe`, no dependency outside `std` and sibling packages, and bad input is an `Err`** of an error enum of
-   the package, never a panic. A parser bounds its work against hostile input.
+3. **No `unsafe`, no dependency outside `std` and sibling packages, and bad input is an `Err`** of an error type of
+   the package, never a panic: an enum, or a struct with a kind where every fault has the same fields. A parser bounds
+   its work against hostile input.
 4. **Tests live in `tests/src/<name>.rt`**, outside the package folder, since a pack takes every allowed file below
    it. Its `pub fn run()` checks known answers from the RFC or the standard of the format, and calls the helpers of
    `tests/src/lawful.rt` with each public type, so the build refuses a type that is only loose.
