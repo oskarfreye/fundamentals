@@ -4,6 +4,7 @@
 //! its first failed check. Exit 0 means every package passed.
 
 mod base64;
+mod checksum;
 mod datetime;
 mod hex;
 mod hmac;
@@ -14,6 +15,7 @@ mod sha2;
 
 fn main() {
     base64::run();
+    checksum::run();
     datetime::run();
     hex::run();
     hmac::run();
