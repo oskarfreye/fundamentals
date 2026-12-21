@@ -73,26 +73,43 @@ fn flags() {
     assert_eq!(parse(&twice, &["-x"]).unwrap().count("first"), 1);
     assert_eq!(parse(&twice, &["-x"]).unwrap().count("second"), 0);
 
-    let option_first = Spec::new().option("out", Some('o'), "FILE", "").flag("out", Some('o'), "");
-    let matches = parse(&option_first, &["--out", "x", "-o", "y"]).unwrap();
-    assert_eq!(texts(matches.values("out")), vec!["x", "y"]);
-    assert_eq!(matches.count("out"), 0);
-    let flag_first = Spec::new().flag("out", Some('o'), "").option("out", Some('o'), "FILE", "");
-    assert_eq!(
-        parse(&flag_first, &["--out", "x"]).unwrap_err(),
-        ParseError::TooManyPositionals { index: 1, argument: String::from("x"), max: 0 }
-    );
-    assert_eq!(parse(&flag_first, &["--out", "-o"]).unwrap().count("out"), 2);
-    assert_eq!(parse(&flag_first, &["--out", "-o"]).unwrap().value("out"), None);
+    let declared_once = [
+        (
+            Spec::new().option("out", Some('o'), "FILE", "").flag("out", Some('o'), ""),
+            Spec::new().option("out", Some('o'), "FILE", ""),
+        ),
+        (
+            Spec::new().flag("out", Some('o'), "").option("out", Some('o'), "FILE", ""),
+            Spec::new().flag("out", Some('o'), ""),
+        ),
+        (
+            Spec::new().flag("out", None, "A").option("out", Some('o'), "FILE", "B"),
+            Spec::new().flag("out", None, "A"),
+        ),
+        (
+            Spec::new().flag("verbose", Some('v'), "").flag("verbose", Some('V'), ""),
+            Spec::new().flag("verbose", Some('v'), ""),
+        ),
+        (
+            Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", Some('v'), "Show it"),
+            Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", None, "Show it"),
+        ),
+    ];
+    for (declared_twice, declared_once) in declared_once {
+        assert!(lawful::is_same(&declared_twice, &declared_once));
+    }
 
-    let short_on_ignored = Spec::new().flag("out", None, "A").option("out", Some('o'), "FILE", "B");
-    assert!(lawful::is_same(&short_on_ignored, &Spec::new().flag("out", None, "A")));
-    assert_eq!(parse(&short_on_ignored, &["-o", "x"]).unwrap_err(), unknown(0, "-o", "-o"));
-    assert_eq!(parse(&short_on_ignored, &["--out"]).unwrap().count("out"), 1);
-    assert_eq!(short_on_ignored.usage("x"), "usage: x [OPTIONS]\noptions:\n      --out  A\n");
-    let two_letters = Spec::new().flag("verbose", Some('v'), "").flag("verbose", Some('V'), "");
-    assert_eq!(parse(&two_letters, &["-V"]).unwrap_err(), unknown(0, "-V", "-V"));
-    assert_eq!(parse(&two_letters, &["-v", "--verbose"]).unwrap().count("verbose"), 2);
+    let shared_letter = Spec::new().flag("verbose", Some('v'), "Be loud").flag("version", Some('v'), "Show it");
+    let matches = parse(&shared_letter, &["-v", "--version"]).unwrap();
+    assert_eq!(matches.count("verbose"), 1);
+    assert_eq!(matches.count("version"), 1);
+    assert_eq!(
+        shared_letter.usage("x"),
+        "usage: x [OPTIONS]\noptions:\n  -v, --verbose  Be loud\n      --version  Show it\n"
+    );
+
+    assert_eq!(copy(&["-o", "x"]).count("output"), 0);
+    assert_eq!(copy(&["-v"]).value("verbose"), None);
 }
 
 fn options() {

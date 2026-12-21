@@ -10,10 +10,10 @@ use crate::parse::parse_arguments;
 /// positionals. Built by a caller with `Spec::new` and the builder methods, read by `parse`, and
 /// shown by `usage`.
 ///
-/// A long name is written without its leading `--`, and a spec holds each long name once: `flag`
-/// and `option` ignore a declaration whose long name an earlier one has, so an argument and
-/// `Matches` always reach the same declaration. A short letter that two declarations share
-/// reaches the first of them; the later one stays reachable by its long name.
+/// A long name is written without its leading `--`. A long name and a short letter each stay with
+/// the first declaration that has them: `flag` and `option` ignore a declaration whose long name
+/// an earlier one has, and keep one with a new long name but without a letter an earlier one has,
+/// so that `parse`, `Matches`, and `usage` always agree on what a name or a letter reaches.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Spec {
     pub(crate) declarations: Vec<Declaration>,
@@ -72,6 +72,10 @@ impl Spec {
         if self.find_long(long).is_some() {
             return self;
         }
+        let short = match short {
+            Some(letter) if self.find_short(letter).is_some() => None,
+            _ => short,
+        };
         self.declarations.push(Declaration {
             long: String::from(long),
             short,
