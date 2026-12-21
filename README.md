@@ -40,15 +40,16 @@ hold applies here.
 
 ## Layout
 
-| Path                  | What it holds                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| `packages/<name>`     | a package: manifest, `LICENSE`, `README.md`, `src/`, `CHANGELOG.md` from its first release |
-| `tests`               | `fundamentals_tests`, the one private test program of every package                        |
-| `tests/src/<name>.rt` | the checks of one package against known answers                                            |
-| `scripts/check.sh`    | the one check, the same on a machine and in CI                                             |
-| `scripts/release`     | the changelog and the title check of a pull request, with their tests                      |
-| `package.json`        | pins bell as a dev dependency, so every machine and CI run the same bell                   |
-| `.tool-versions`      | pins Node.js and pnpm                                                                      |
+| Path                              | What it holds                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `packages/<name>`                 | a package: manifest, `LICENSE`, `README.md`, `src/`, `CHANGELOG.md` from its first release |
+| `tests`                           | `fundamentals_tests`, the one private test program of every package                        |
+| `tests/src/<name>.rt`             | the checks of one package against known answers                                            |
+| `scripts/check.sh`                | the check that builds and tests, the same on a machine and in CI                           |
+| `scripts/check-verified-build.sh` | the verified build of every package and the test program, the same on a machine and in CI  |
+| `scripts/release`                 | the changelog and the title check of a pull request, with their tests                      |
+| `package.json`                    | pins the bell that builds, tests, and publishes, on every machine and in CI                |
+| `.tool-versions`                  | pins Node.js and pnpm                                                                      |
 
 `tests/rattlebell.json` pins the Rattle toolchain of the whole repository, and `tests/rattlebell.lock` its integrity.
 `bell toolchain install <commit>` in `tests/` renews the pin.
@@ -67,6 +68,16 @@ pnpm run check
 
 `pnpm run check` is `scripts/check.sh`, whose header says what it holds. bell runs no `#[test]` functions, so the tests
 are a program: the first failed assertion ends it.
+
+The verified build is a second check:
+
+```sh
+scripts/check-verified-build.sh
+```
+
+The header of the script says what it runs. It needs Docker on an x86-64 machine with AVX2, and fetches the toolchain
+and its proof kit, about 450 MB, on each run; [Checking](https://rattlebell.com/docs/checking) says what the build costs
+the machine. On another machine, the run of CI on your pull request gives the verdict.
 
 ## Releasing a package
 
