@@ -4,12 +4,14 @@
 //! its first failed check. Exit 0 means every package passed.
 
 mod base64;
+mod datetime;
 mod hex;
 mod json;
 mod lawful;
 
 fn main() {
     base64::run();
+    datetime::run();
     hex::run();
     json::run();
 }
