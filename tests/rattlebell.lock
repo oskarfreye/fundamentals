@@ -5,6 +5,11 @@
       "source": "path",
       "path": "../packages/hex",
       "dependencies": []
+    },
+    "rattlebell__json": {
+      "source": "path",
+      "path": "../packages/json",
+      "dependencies": []
     }
   },
   "toolchain": {
