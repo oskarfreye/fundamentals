@@ -2,12 +2,20 @@ use rattlebell__rand::{RangeError, StateError, Xoshiro256StarStar};
 
 use crate::lawful;
 
-// Every known answer below beside the first four of the state [1, 2, 3, 4] was made by a script,
-// outside the repository, that ports the C reference of xoshiro256** and splitmix64.c to the
-// BigInt of JavaScript, with the float, byte, range, and shuffle draws written as the package
-// documents them.
+// Two kinds of known answers stand below.
+//
+// The words of STATE_1234 and SEEDED are those of the reference code of Blackman and Vigna at
+// prng.di.unimi.it: `next` of xoshiro256starstar.c run from `s = {1, 2, 3, 4}` or from a seeded
+// state, and `next` of splitmix64.c run from `x = seed`. The first four words of STATE_1234 are
+// 11520, 0, 1509978240, 1215971899390074240, and splitmix64.c from `x = 0` starts with
+// 0xe220a8397b1dcdaf. The rest were computed by a port of those two files to the BigInt of
+// JavaScript, which gives these first values too.
+//
+// The answers of `next_u32`, floats, bytes, ranges, and shuffles pin the stream this package
+// documents for those draws, as the same port computed it. They are checked against nothing
+// outside the package, so a change of one is a deliberate break of the stream.
 
-/// The first ten words of the state [1, 2, 3, 4]; the reference gives the first four.
+/// The first ten words of xoshiro256starstar.c from `s = {1, 2, 3, 4}`.
 const STATE_1234: [u64; 10] = [
     11520,
     0,
