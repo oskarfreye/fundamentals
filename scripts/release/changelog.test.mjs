@@ -35,12 +35,28 @@ const buildMergedPullRequests = (pullRequests) =>
   return parseMergeLog(pullRequests.map(buildPullRequestMerge).join(''));
 };
 
-const buildChanges = (pullRequests) =>
+const buildChangelog = (sectionLines) =>
+{
+  return insertChangelogSection(formatChangelogHead('rattlebell__hex'), sectionLines.join('\n'));
+};
+
+// A changelog past the first release of the package, whose section reads one line.
+const releasedChangelog = buildChangelog([
+  '## 0.1.0',
+  '',
+  '### Features',
+  '',
+  '- add the package rattlebell__hex (#1)',
+]);
+
+const buildChanges = (pullRequests, changelog, version) =>
 {
   return findUnreleasedChanges({
-    changelog: '',
+    changelog: changelog,
     mergedPullRequests: buildMergedPullRequests(pullRequests),
     packageName: 'hex',
+    version: version,
+    crateName: 'rattlebell__hex',
   });
 };
 
@@ -192,23 +208,23 @@ describe('findUnreleasedChanges', () =>
 {
   it('gives an entry for each title of the scope of the package that the changelog reads', () =>
   {
-    const changes = findUnreleasedChanges({
-      changelog: '# Changelog',
-      mergedPullRequests: buildMergedPullRequests([
+    const changes = buildChanges(
+      [
         { number: 9, title: 'refactor(hex)!: rename the error kind' },
         { number: 8, title: 'perf(hex): decode in one pass' },
         { number: 7, title: 'fix(hex): refuse an odd count of digits' },
         { number: 5, title: 'feat(hex): decode upper case digits' },
-      ]),
-      packageName: 'hex',
-    });
+      ],
+      releasedChangelog,
+      '0.2.0',
+    );
 
     assert.deepEqual(changes, {
       entries: [
-        { group: 'breaking', summary: 'rename the error kind', pullRequestNumber: 9 },
-        { group: 'performance', summary: 'decode in one pass', pullRequestNumber: 8 },
-        { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 7 },
-        { group: 'features', summary: 'decode upper case digits', pullRequestNumber: 5 },
+        { group: 'breaking', summary: 'rename the error kind', pullRequestNumbers: [9] },
+        { group: 'performance', summary: 'decode in one pass', pullRequestNumbers: [8] },
+        { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumbers: [7] },
+        { group: 'features', summary: 'decode upper case digits', pullRequestNumbers: [5] },
       ],
       pullRequestsToWriteByHand: [],
     });
@@ -227,7 +243,7 @@ describe('findUnreleasedChanges', () =>
   {
     it(`gives neither an entry nor a pull request to write by hand for ${testCase.name}`, () =>
     {
-      assert.deepEqual(buildChanges([{ number: 6, title: testCase.title }]), {
+      assert.deepEqual(buildChanges([{ number: 6, title: testCase.title }], releasedChangelog, '0.2.0'), {
         entries: [],
         pullRequestsToWriteByHand: [],
       });
@@ -237,12 +253,16 @@ describe('findUnreleasedChanges', () =>
   it('gives a title of the package with a mark of Markdown as a pull request to write by hand, not as an entry', () =>
   {
     assert.deepEqual(
-      buildChanges([
-        { number: 8, title: 'fix(hex): accept `<` before a digit' },
-        { number: 7, title: 'fix(hex): refuse an odd count of digits' },
-      ]),
+      buildChanges(
+        [
+          { number: 8, title: 'fix(hex): accept `<` before a digit' },
+          { number: 7, title: 'fix(hex): refuse an odd count of digits' },
+        ],
+        releasedChangelog,
+        '0.2.0',
+      ),
       {
-        entries: [{ group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 7 }],
+        entries: [{ group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumbers: [7] }],
         pullRequestsToWriteByHand: [{ number: 8, title: 'fix(hex): accept `<` before a digit', group: 'fixes' }],
       },
     );
@@ -252,22 +272,138 @@ describe('findUnreleasedChanges', () =>
   {
     const section = formatChangelogSection({
       version: '0.2.1',
-      changes: buildChanges([{ number: 2, title: 'feat(hex): decode upper case digits' }]),
+      changes: buildChanges([{ number: 2, title: 'feat(hex): decode upper case digits' }], releasedChangelog, '0.2.0'),
       crateName: 'rattlebell__hex',
     });
 
-    const changes = findUnreleasedChanges({
-      changelog: insertChangelogSection(formatChangelogHead('rattlebell__hex'), section),
-      mergedPullRequests: buildMergedPullRequests([
+    const changes = buildChanges(
+      [
         { number: 25, title: 'fix(hex): refuse an odd count of digits' },
         { number: 2, title: 'feat(hex): decode upper case digits' },
-      ]),
-      packageName: 'hex',
-    });
+      ],
+      insertChangelogSection(releasedChangelog, section),
+      '0.2.2',
+    );
 
     assert.deepEqual(changes.entries, [
-      { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumber: 25 },
+      { group: 'fixes', summary: 'refuse an odd count of digits', pullRequestNumbers: [25] },
     ]);
+  });
+});
+
+describe('findUnreleasedChanges of a first release', () =>
+{
+  const pullRequests = [
+    { number: 15, title: 'fix(hex): keep the padding' },
+    { number: 12, title: 'fix(hex): accept `<` before a digit' },
+    { number: 11, title: 'ci(hex): pin the runner' },
+    { number: 10, title: 'feat(sha2): hash in one pass' },
+    { number: 9, title: 'feat(hex): decode upper case digits' },
+  ];
+
+  const firstReleaseEntry = {
+    group: 'features',
+    summary: 'add the package rattlebell__hex',
+    pullRequestNumbers: [9, 12, 15],
+  };
+
+  const cases = [
+    {
+      name: 'a changelog of the head alone',
+      changelog: formatChangelogHead('rattlebell__hex'),
+      entries: [firstReleaseEntry],
+    },
+    {
+      name: 'a section of the version that lacks one of the pull requests',
+      changelog: buildChangelog([
+        '## 0.1.0',
+        '',
+        '### Features',
+        '',
+        '- add the package rattlebell__hex (#9, #15)',
+      ]),
+      entries: [firstReleaseEntry],
+    },
+    {
+      name: 'a section of the version that names every pull request',
+      changelog: buildChangelog([
+        '## 0.1.0',
+        '',
+        '### Features',
+        '',
+        '- add the package rattlebell__hex (#9, #12, #15)',
+      ]),
+      entries: [],
+    },
+    {
+      name: 'a section whose heading goes on after the version and names every pull request',
+      changelog: buildChangelog([
+        '## 0.1.0 (2026-12-21)',
+        '',
+        '- add the package rattlebell__hex (#9, #12, #15)',
+      ]),
+      entries: [],
+    },
+  ];
+
+  for (const testCase of cases)
+  {
+    it(`gives one line until the section names every pull request, none to write by hand, for ${testCase.name}`, () =>
+    {
+      assert.deepEqual(buildChanges(pullRequests, testCase.changelog, '0.1.0'), {
+        entries: testCase.entries,
+        pullRequestsToWriteByHand: [],
+      });
+    });
+  }
+
+  const sectionCases = [
+    {
+      name: 'the numbers in rising order',
+      pullRequests: pullRequests,
+      line: '- add the package rattlebell__hex (#9, #12, #15)',
+    },
+    {
+      name: 'no parenthesis for a package with no pull request of a group',
+      pullRequests: [{ number: 11, title: 'ci(hex): pin the runner' }],
+      line: '- add the package rattlebell__hex',
+    },
+  ];
+
+  for (const testCase of sectionCases)
+  {
+    it(`writes the one line under Features, with ${testCase.name}`, () =>
+    {
+      const changes = buildChanges(testCase.pullRequests, formatChangelogHead('rattlebell__hex'), '0.1.0');
+
+      assert.equal(
+        formatChangelogSection({ version: '0.1.0', changes: changes, crateName: 'rattlebell__hex' }),
+        ['## 0.1.0', '', '### Features', '', testCase.line].join('\n'),
+      );
+    });
+  }
+
+  it('gives no entry once the section stands for a package with no pull request of a group', () =>
+  {
+    const changelog = buildChangelog(['## 0.1.0', '', '### Features', '', '- add the package rattlebell__hex']);
+
+    assert.deepEqual(buildChanges([{ number: 11, title: 'ci(hex): pin the runner' }], changelog, '0.1.0'), {
+      entries: [],
+      pullRequestsToWriteByHand: [],
+    });
+  });
+
+  it('reads a release as a later one once the changelog holds the section of another version', () =>
+  {
+    const changelog = buildChangelog(['## 0.0.9', '', '- add the package rattlebell__hex (#1)']);
+
+    assert.deepEqual(buildChanges(pullRequests, changelog, '0.1.0'), {
+      entries: [
+        { group: 'fixes', summary: 'keep the padding', pullRequestNumbers: [15] },
+        { group: 'features', summary: 'decode upper case digits', pullRequestNumbers: [9] },
+      ],
+      pullRequestsToWriteByHand: [{ number: 12, title: 'fix(hex): accept `<` before a digit', group: 'fixes' }],
+    });
   });
 });
 
@@ -275,13 +411,17 @@ describe('formatChangelogSection', () =>
 {
   it('lists the entries under the heading of their group, the groups in their order', () =>
   {
-    const changes = buildChanges([
-      { number: 7, title: 'fix(hex): refuse an odd count of digits' },
-      { number: 6, title: 'feat(hex): decode upper case digits' },
-      { number: 5, title: 'refactor(hex)!: rename the error kind' },
-      { number: 4, title: 'feat(hex): encode into a given buffer' },
-      { number: 3, title: 'perf(hex): decode in one pass' },
-    ]);
+    const changes = buildChanges(
+      [
+        { number: 7, title: 'fix(hex): refuse an odd count of digits' },
+        { number: 6, title: 'feat(hex): decode upper case digits' },
+        { number: 5, title: 'refactor(hex)!: rename the error kind' },
+        { number: 4, title: 'feat(hex): encode into a given buffer' },
+        { number: 3, title: 'perf(hex): decode in one pass' },
+      ],
+      releasedChangelog,
+      '0.2.0',
+    );
 
     assert.equal(
       formatChangelogSection({ version: '0.3.0', changes: changes, crateName: 'rattlebell__hex' }),
@@ -322,7 +462,11 @@ describe('formatChangelogSection', () =>
 
   it('gives the heading alone to a release whose only change is to write by hand', () =>
   {
-    const changes = buildChanges([{ number: 8, title: 'fix(hex): accept `<` before a digit' }]);
+    const changes = buildChanges(
+      [{ number: 8, title: 'fix(hex): accept `<` before a digit' }],
+      releasedChangelog,
+      '0.2.0',
+    );
 
     assert.equal(
       formatChangelogSection({ version: '0.3.2', changes: changes, crateName: 'rattlebell__hex' }),
