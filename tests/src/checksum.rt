@@ -2,10 +2,10 @@ use rattlebell__checksum::{adler32, crc32, Adler32, Crc32};
 
 use crate::lawful;
 
-// The answers of the long and the patterned input come from zlib's `crc32` and `adler32` in
+// The answers of the million 0xFF bytes and of the pattern come from zlib's `crc32` and `adler32` in
 // Python 3, which compute these same checksums; the others are the published check values.
 
-/// The reflected polynomial of the CRC of ISO 3309, which `crc32_bit_by_bit` divides by.
+/// The reflected polynomial of the CRC of IEEE 802.3, which `crc32_bit_by_bit` divides by.
 const REFLECTED_POLYNOMIAL: u32 = 0xEDB8_8320;
 
 /// An input, its CRC-32, and its Adler-32.
@@ -19,7 +19,8 @@ const KNOWN_ANSWERS: [(&[u8], u32, u32); 4] = [
 const MILLION_FF_CRC32: u32 = 0x13FB_DA0D;
 const MILLION_FF_ADLER32: u32 = 0x3843_E1BE;
 
-/// The pattern of `build_pattern` is longer than one reduction of Adler-32, 5552 bytes.
+/// The pattern of `build_pattern` is longer than one reduction of Adler-32, 5552 bytes. It goes through
+/// `check_every_split` too, because a split moves the points where the sums are reduced.
 const PATTERN_LENGTH: usize = 6000;
 const PATTERN_CRC32: u32 = 0x7FE0_5C7B;
 const PATTERN_ADLER32: u32 = 0x26A8_AC6E;
@@ -45,7 +46,7 @@ pub fn run() {
     check_lawful_traits();
 }
 
-/// The CRC of ISO 3309 one bit at a time, eight steps per byte, with no table: the reference that
+/// The CRC of IEEE 802.3 one bit at a time, eight steps per byte, with no table: the reference that
 /// holds every entry of the table of the package.
 fn crc32_bit_by_bit(message: &[u8]) -> u32 {
     let mut register: u32 = 0xFFFF_FFFF;
@@ -64,6 +65,8 @@ fn crc32_bit_by_bit(message: &[u8]) -> u32 {
     register ^ 0xFFFF_FFFF
 }
 
+// From the initial register 0xFFFFFFFF, a message of one byte reads the table at `0xFF ^ byte`, so the 256
+// one-byte messages read every entry once.
 fn check_table_against_bit_by_bit() {
     let mut value: u16 = 0;
     while value < 256 {
@@ -117,13 +120,17 @@ fn check_running_values() {
 }
 
 fn check_lawful_traits() {
-    let mut crc_after_check = Crc32::new();
-    crc_after_check.update(b"123456789");
-    let mut crc_after_check_again = Crc32::new();
-    crc_after_check_again.update(b"123456789");
-    assert!(lawful::holds_laws(&crc_after_check, &crc_after_check_again, &Crc32::new()));
+    let mut crc_after_check_input = Crc32::new();
+    crc_after_check_input.update(b"123456789");
+    let mut crc_after_check_input_again = Crc32::new();
+    crc_after_check_input_again.update(b"123456789");
+    // The register starts at 0xFFFFFFFF and is 0x340BC6D9 after the check input, so the new state is the greater;
+    // the order says nothing about the messages (packages/checksum/README.md, section Limits).
+    assert!(lawful::holds_laws(&crc_after_check_input, &crc_after_check_input_again, &Crc32::new()));
 
-    let mut adler_after_check = Adler32::new();
-    adler_after_check.update(b"123456789");
-    assert!(lawful::holds_laws(&Adler32::new(), &Adler32::new(), &adler_after_check));
+    let mut adler_after_check_input = Adler32::new();
+    adler_after_check_input.update(b"123456789");
+    // `byte_sum`, the first field, starts at 1 and is 0x01DE after the check input, so the new state is the lesser;
+    // the order says nothing about the messages (packages/checksum/README.md, section Limits).
+    assert!(lawful::holds_laws(&Adler32::new(), &Adler32::new(), &adler_after_check_input));
 }
