@@ -43,6 +43,11 @@
       "path": "../packages/rand",
       "dependencies": []
     },
+    "rattlebell__semver": {
+      "source": "path",
+      "path": "../packages/semver",
+      "dependencies": []
+    },
     "rattlebell__sha2": {
       "source": "path",
       "path": "../packages/sha2",

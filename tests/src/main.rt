@@ -12,6 +12,7 @@ mod hmac;
 mod json;
 mod lawful;
 mod rand;
+mod semver;
 mod sha2;
 
 fn main() {
@@ -23,5 +24,6 @@ fn main() {
     hmac::run();
     json::run();
     rand::run();
+    semver::run();
     sha2::run();
 }
