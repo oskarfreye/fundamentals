@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The one check of the repository, the same on a machine and in CI, with no argument: the tests of
-# the release scripts in scripts/release pass; every package is wired into the test program, carries
-# the root LICENSE, and passes the local rules of a publish; then the test program builds and runs.
-# Exit 0 is a pass.
+# The check of the repository that builds and tests, the same on a machine and in CI, with no
+# argument: the tests of the release scripts in scripts/release pass; every package is wired into the
+# test program, carries the root LICENSE, and passes the local rules of a publish; then the test
+# program builds and runs. Exit 0 is a pass. scripts/check-verified-build.sh is the other check.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)

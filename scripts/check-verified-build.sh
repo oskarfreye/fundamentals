@@ -2,8 +2,8 @@
 # The verified build of every package and of the test program: bell check in the image rattlebell.com checks a
 # published version in, with the bell and the Bazel of that image. It needs Docker on an x86-64 machine with AVX2,
 # and the network. The checkout is mounted read-only: the build runs on a copy inside the container, with
-# tests/rattlebell.lock as it is committed. The arguments go to bell check, and the exit status is the one of
-# bell check, which https://rattlebell.com/docs/checking explains under "Exit status".
+# tests/rattlebell.lock as it is committed. The arguments go to bell check, and once the installs are through, the
+# exit status is the one of bell check, which https://rattlebell.com/docs/checking explains under "Exit status".
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,7 +17,7 @@ docker run --rm --init --platform linux/amd64 --user checker --env HOME=/home/ch
   --volume "$root:/fundamentals:ro" --workdir /home/checker --entrypoint sh "$checker_image" -euc '
     mkdir project
     cp -R /fundamentals/packages /fundamentals/tests project/
-    rm -rf project/tests/.rattlebell
+    find project -name .rattlebell -prune -exec rm -rf {} +
     cd project/tests
     bell toolchain install --proof-kit --frozen-lockfile
     bell install --frozen-lockfile
