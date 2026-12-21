@@ -6,9 +6,10 @@ program needs on day one and `std` lacks. Each folder of `packages/` is one pack
 
 ## State
 
-- **Built without proofs so far.** bell runs only the unproved build of Rattle today, so no theorem covers this code.
-  Every function is partial: a checked overflow, index, or cast may abort it, so a `#[total]` caller cannot call it
-  yet. Contracts and proofs come with the verified build, as later versions of each package.
+- **No contracts and no proofs so far.** No function states a contract, so no theorem covers what it returns, also
+  where `bell check`, the verified build of bell, accepts the package. Every function is partial: a checked overflow,
+  index, or cast may abort it, so a `#[total]` caller cannot call it yet. Contracts and proofs come as later versions
+  of each package.
 - **Nothing is published yet.**
 - **Versions start at 0.1.0.** Under 0.x a minor version may break the API.
 
@@ -22,6 +23,19 @@ of your project, the `rattlebell.json` you run `bell install` in:
 ```
 
 Inside this repository every package reaches the build by path, so the hold never applies here.
+
+## Using a package before the platform accepted it
+
+rattlebell.com builds each published version itself with `bell check`. Once the registry checks a package, bell
+installs a version of it only after the platform accepted that version. To take a version the platform has not
+answered for yet, add the package with `--unsafe`, which lists it in `unsafeDependencies` of your project:
+
+```sh
+bell add @rattlebell/hex --unsafe
+```
+
+[Platform checks](https://rattlebell.com/docs/platform-checks) says what the platform checks and what an install
+takes. A path dependency names no version of the registry, so the rule never applies inside this repository either.
 
 ## Layout
 
