@@ -6,8 +6,4 @@ What changed for a user of `rattlebell__args` in each release, the newest first.
 
 ### Features
 
-- add the package rattlebell__args (#9)
-
-### Fixes
-
-- keep each long name and each short letter with its first declaration (#15)
+- add the package rattlebell__args (#9, #15)

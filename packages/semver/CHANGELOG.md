@@ -6,8 +6,4 @@ What changed for a user of `rattlebell__semver` in each release, the newest firs
 
 ### Features
 
-- add the package rattlebell__semver (#10)
-
-### Fixes
-
-- read build metadata at the ends of a hyphen range as node-semver does (#14)
+- add the package rattlebell__semver (#10, #14)

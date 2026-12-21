@@ -6,4 +6,4 @@ What changed for a user of `rattlebell__hex` in each release, the newest first.
 
 ### Features
 
-- add the package rattlebell__hex with the scaffold of the repository (#1)
+- add the package rattlebell__hex (#1)
