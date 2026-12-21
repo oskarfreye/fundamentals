@@ -31,6 +31,9 @@
     "rattlebell__rand": {
       "path": "../packages/rand"
     },
+    "rattlebell__semver": {
+      "path": "../packages/semver"
+    },
     "rattlebell__sha2": {
       "path": "../packages/sha2"
     }
