@@ -167,16 +167,16 @@ importers:
   .:
     devDependencies:
       rattlebell:
-        specifier: 0.2.1
-        version: 0.2.1
+        specifier: 0.3.0
+        version: 0.3.0
 
 packages:
 
-  rattlebell@0.2.1:
-    resolution: {integrity: sha512-HBpYhV5B5E6A9lA5I0XE4Fh0YxmBh3mRXzuKcUEBYhsNS1lKTxzGW6Q94MoXsSiNl8luim5SO8931I2vWjzEnQ==}
+  rattlebell@0.3.0:
+    resolution: {integrity: sha512-1H8dy2+tAYtvR+G0GmVO8f3bfO+UUTKqaQKzmAkhtvN+ieGACF0NEzUDqtbOcI6nFeUfAlSXJFWuYquZq0KpmA==}
     engines: {node: '>=24.15'}
     hasBin: true
 
 snapshots:
 
-  rattlebell@0.2.1: {}
+  rattlebell@0.3.0: {}

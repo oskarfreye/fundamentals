@@ -11,6 +11,6 @@
     "check": "scripts/check.sh"
   },
   "devDependencies": {
-    "rattlebell": "0.2.1"
+    "rattlebell": "0.3.0"
   }
 }
