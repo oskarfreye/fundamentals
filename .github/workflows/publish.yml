@@ -10,7 +10,8 @@ on:
 permissions:
   contents: read
 
-# One publish at a time; a running publish finishes, whatever tag comes after it.
+# One publish at a time; a running publish finishes, whatever tag comes after it. The README says, under "Releasing a
+# package", what becomes of the runs that wait behind it.
 concurrency:
   group: publish
   cancel-in-progress: false

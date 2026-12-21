@@ -11,17 +11,19 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    confined, so it can do no IO; the dialect keeps overflow, index, and cast checked at run time, which leaves no proof
    goal. No function is marked `#[unconfined]`. Every function is therefore partial, and the package README says so in
    one line.
-2. **Lawful traits on every public type.** In the dialect, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, and `Hash` are the
-   loose traits, which meet no lawful bound. Import them from `std::lang::rust::native` and derive them; write no impl
-   of them by hand, since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`,
-   `BTreeMap`, sets, heap) is part of a public type. A type derives fewer of them in two cases, and the package README
-   names it: the compiler takes no lawful derive, such as for a type that holds an `f64`, or the type holds a secret,
-   such as a keyed state, which derives no comparison, no hash, and no `Debug`.
+2. **Lawful traits on every public type.** In the dialect, the names `PartialEq`, `Eq`, `PartialOrd`, `Ord`, and
+   `Hash` stand for the loose traits, which meet no lawful bound. `std::lang::rust::native` holds the lawful traits of
+   the same names: import them from there, so that a derive gives the lawful ones, and write no impl of them by hand,
+   since a handwritten lawful impl owes a proof. No loose collection (the dialect's `HashMap`, `BTreeMap`, sets, heap)
+   is part of a public type. A type derives fewer of them in two cases, and the package README names it: the compiler
+   takes no lawful derive, such as for a type that holds an `f64`, or the type holds a secret, such as a keyed state,
+   which derives no comparison, no hash, and no `Debug`.
 3. **No `unsafe`, no dependency outside `std` and sibling packages, and bad input is an `Err`** of an error type of
    the package, never a panic: an enum, or a struct where every fault has the same fields, with a kind once it has
    more than one fault. A parser bounds its work against hostile input.
 4. **Tests live in `tests/src/<name>.rt`**, outside the package folder, since a pack takes every allowed file below
-   it. Its `pub fn run()` checks known answers from the RFC or the standard of the format, and calls `holds_laws` of
+   it. The module names no dialect: a submodule of `tests/src/main.rt` is in the Rust dialect with it. Its
+   `pub fn run()` checks known answers from the RFC or the standard of the format, and calls `holds_laws` of
    `tests/src/lawful.rt` with each public type that derives every lawful trait, so the build refuses a type that is
    only loose. A type that derives fewer of them under rule 2, or has only one value, takes the helper of each trait
    it derives instead.
@@ -38,8 +40,9 @@ Every public item has a doc comment. A package that depends on a sibling takes i
 A package is the parts below. `scripts/check.sh` holds those its header names; the review of its pull request holds the
 rest.
 
-- `packages/<name>/` with `rattlebell.json` (name `rattlebell__<name>`, version `0.1.0`, license `Apache-2.0`, the
-  repository, keywords), `LICENSE` with the bytes of the root `LICENSE`, `README.md`, and `src/lib.rt`.
+- `packages/<name>/`, where `<name>` holds only `a-z`, `0-9`, and `_`, since the release tag carries it, with
+  `rattlebell.json` (name `rattlebell__<name>`, version `0.1.0`, license `Apache-2.0`, the repository, keywords),
+  `LICENSE` with the bytes of the root `LICENSE`, `README.md`, and `src/lib.rt`.
 - In `tests/rattlebell.json`, the dependency `"rattlebell__<name>": { "path": "../packages/<name>" }`, then
   `bell install` in `tests/` to renew the lock.
 - In `tests/src/main.rt`, the line `mod <name>;` and, in `main`, the call `<name>::run();` on a line of its own, and
