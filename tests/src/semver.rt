@@ -96,6 +96,7 @@ const VERSION_ERROR_TEXTS: [(VersionError, &str); 6] = [
     (VersionError::UnexpectedByte { index: 5, byte: b'.' }, "unexpected byte 0x2e at index 5"),
 ];
 
+/// Each range error with the text `Display` writes for it, written out as `REFUSED_RANGES` is.
 const RANGE_ERROR_TEXTS: [(RangeError, &str); 2] = [
     (
         RangeError { kind: RangeErrorKind::InvalidComparator, index: 9, length: 6 },

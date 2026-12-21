@@ -135,6 +135,7 @@ pub(super) fn hyphen_range(from: &Partial, to: &Partial) -> Result<Vec<Comparato
     };
     match to.depth() {
         0 => {}
+        // node-semver builds this bound again from its parts, so its written prefix drops.
         3 if !to.prerelease.is_empty() => {
             comparators.push(Comparator { operator: Operator::LessOrEqual, bound: to.lower() })
         }
