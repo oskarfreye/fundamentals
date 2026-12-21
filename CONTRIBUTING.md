@@ -24,7 +24,7 @@ shape. `docs/GUIDE.md` of the Rattle repository and the README of its Rust diale
    it. Its `pub fn run()` checks known answers from the RFC or the standard of the format, and calls `holds_laws` of
    `tests/src/lawful.rt` with each public type that derives every lawful trait, so the build refuses a type that is
    only loose. A type that derives fewer of them under rule 2, or has only one value, takes the helper of each trait
-   it derives instead; a type that derives none takes no helper.
+   it derives instead.
 5. **No `proof` key in a manifest** until a verified build accepted that version.
 6. **No `minimumReleaseAgeExclude` in any manifest.** bell reads it only in the root project of an install, so in a
    package it does nothing. The README shows the line a project of a user adds.

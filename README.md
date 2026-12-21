@@ -7,35 +7,37 @@ program needs on day one and `std` lacks. Each folder of `packages/` is one pack
 ## State
 
 - **No contracts and no proofs so far.** No function states a contract, so no theorem covers what it returns, also
-  where `bell check`, the verified build of bell, accepts the package. Every function is partial: a checked overflow,
-  index, or cast may abort it, so a `#[total]` caller cannot call it yet. Contracts and proofs come as later versions
-  of each package.
+  where `bell check`, the verified build of bell, accepts the package. Contracts and proofs come as later versions of
+  each package, and the README of each package says what that means for a caller today.
 - **Nothing is published yet.**
 - **Versions start at 0.1.0.** Under 0.x a minor version may break the API.
 
-## Using a package before it is 72 hours old
+## Using a version early
 
-bell holds back a version younger than 72 hours. To take these packages at once, add this line to the root manifest
-of your project, the `rattlebell.json` you run `bell install` in:
+bell holds a new version back twice. Your project waives each hold in its root manifest, the `rattlebell.json` you
+run `bell install` in.
+
+**Until it is 72 hours old.** To take these packages at once, add this line:
 
 ```json
 "minimumReleaseAgeExclude": ["rattlebell__*"]
 ```
 
-Inside this repository every package reaches the build by path, so the hold never applies here.
-
-## Using a package before the platform accepted it
-
-rattlebell.com builds each published version itself with `bell check`. Once the registry checks a package, bell
-installs a version of it only after the platform accepted that version. To take a version the platform has not
-answered for yet, add the package with `--unsafe`, which lists it in `unsafeDependencies` of your project:
+**Until the platform accepted it.** rattlebell.com builds each published version itself with `bell check`. Once the
+registry checks a package, bell installs a version of it only after the platform accepted that version. To take a
+version the platform has not answered for yet, add the package with `--unsafe`, which lists it in
+`unsafeDependencies`:
 
 ```sh
 bell add @rattlebell/hex --unsafe
 ```
 
-[Platform checks](https://rattlebell.com/docs/platform-checks) says what the platform checks and what an install
-takes. A path dependency names no version of the registry, so the rule never applies inside this repository either.
+A package it requires that the platform has not accepted needs an entry of its own, such as sha2 below hmac; the
+error of the install names the command. [Platform checks](https://rattlebell.com/docs/platform-checks) says what the
+platform checks and what an install takes.
+
+Inside this repository every package reaches the build by path, which names no version of the registry, so neither
+hold applies here.
 
 ## Layout
 
