@@ -1,6 +1,11 @@
 {
   "formatVersion": 1,
   "packages": {
+    "rattlebell__base64": {
+      "source": "path",
+      "path": "../packages/base64",
+      "dependencies": []
+    },
     "rattlebell__hex": {
       "source": "path",
       "path": "../packages/hex",
