@@ -13,6 +13,7 @@ mod cookie;
 mod cron;
 mod datetime;
 mod der;
+mod ecdsa;
 mod ed25519;
 mod hex;
 mod hkdf;
@@ -50,6 +51,7 @@ fn main() {
     cron::run();
     datetime::run();
     der::run();
+    ecdsa::run();
     ed25519::run();
     hex::run();
     hkdf::run();
