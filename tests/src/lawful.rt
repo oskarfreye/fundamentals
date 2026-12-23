@@ -17,6 +17,12 @@ pub fn holds_equality_laws<T: Eq + Hash>(left: &T, right: &T) -> bool {
     is_same(left, right) && hashes_alike(left, right)
 }
 
+/// Whether `value` equals `again`, built alike, hashes as it does, and differs from `other`. It is for a
+/// type that has no order.
+pub fn holds_equality<T: Eq + Hash>(value: &T, again: &T, other: &T) -> bool {
+    is_same(value, again) && !is_same(value, other) && hashes_alike(value, again)
+}
+
 /// Whether `left` orders before `right` under the lawful `Ord`.
 pub fn is_less<T: Ord>(left: &T, right: &T) -> bool {
     matches!(Ord::cmp(left, right), Ordering::Less)
