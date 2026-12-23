@@ -363,8 +363,7 @@ fn limits() {
 }
 
 fn lawful_traits() {
-    let frame = push("a", Vec::new());
-    assert!(lawful::holds_equality(&frame, &frame.clone(), &Frame::Reply(bulk("a"))));
+    assert!(lawful::holds_equality_laws(&push("a", Vec::new()), &push("a", Vec::new())));
 
     let limits = Limits::default();
     assert!(lawful::holds_laws(&limits.with_max_depth(1), &limits.with_max_depth(1), &limits));

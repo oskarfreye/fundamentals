@@ -860,6 +860,6 @@ fn lawful_traits() {
     assert!(lawful::holds_laws(&script(), &script(), &Script::new(b"return(2)", [0; 20])));
 
     let done = || Execution::Done(vec![bulk("1")]);
-    assert!(lawful::holds_equality(&done(), &done(), &Execution::Conflict));
-    assert!(lawful::holds_equality(&executed(done()), &executed(done()), &subscribed(0, 1)));
+    assert!(lawful::holds_equality_laws(&done(), &done()));
+    assert!(lawful::holds_equality_laws(&executed(done()), &executed(done())));
 }

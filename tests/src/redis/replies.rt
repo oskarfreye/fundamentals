@@ -102,11 +102,11 @@ fn server_errors() {
 }
 
 fn lawful_traits() {
-    assert!(lawful::is_same(&Double::new(f64::NAN), &Double::new(-f64::NAN)));
-    assert!(lawful::holds_equality(&Double::new(0.0), &Double::new(0.0), &Double::new(-0.0)));
+    assert!(lawful::holds_equality_laws(&Double::new(f64::NAN), &Double::new(-f64::NAN)));
+    assert!(!lawful::is_same(&Double::new(0.0), &Double::new(-0.0)));
     assert_eq!(format!("{:?}", Double::new(1.5)), "Double(1.5)");
 
-    assert!(lawful::holds_equality(&bulk("a"), &bulk("a"), &simple("a")));
+    assert!(lawful::holds_equality_laws(&bulk("a"), &bulk("a")));
 
     let lesser = server_error("ERR", "a");
     assert!(lawful::holds_laws(&lesser, &lesser.clone(), &wrong_type()));

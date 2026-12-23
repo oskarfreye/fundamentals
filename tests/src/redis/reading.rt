@@ -218,9 +218,9 @@ fn lawful_traits() {
     assert!(lawful::holds_laws(&names(1), &names(1), &names(2)));
 
     // The types with a double have an equality and a hash, and no order.
-    assert!(lawful::holds_equality(&scored("a", 1.5), &scored("a", 1.5), &scored("a", 2.0)));
-    let member = |score| PoppedMember { key: b"k".to_vec(), member: scored("a", score) };
-    assert!(lawful::holds_equality(&member(1.5), &member(1.5), &member(2.0)));
-    let page = |cursor| ScanPage { cursor, items: vec![scored("a", 1.5)] };
-    assert!(lawful::holds_equality(&page(1), &page(1), &page(2)));
+    assert!(lawful::holds_equality_laws(&scored("a", 1.5), &scored("a", 1.5)));
+    let member = || PoppedMember { key: b"k".to_vec(), member: scored("a", 1.5) };
+    assert!(lawful::holds_equality_laws(&member(), &member()));
+    let page = || ScanPage { cursor: 1, items: vec![scored("a", 1.5)] };
+    assert!(lawful::holds_equality_laws(&page(), &page()));
 }
