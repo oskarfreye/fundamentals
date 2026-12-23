@@ -74,7 +74,10 @@ fn tags() {
     for (text, due, column) in expected {
         assert_eq!(refused(text), (ParseErrorKind::Expected(due), 1, column), "{}", text);
     }
-    assert_eq!(refused("{% iff x %}"), (ParseErrorKind::UnknownTag { name: String::from("iff") }, 1, 1));
+    for name in ["iff", "end", "endelif", "endinclude", "endextends", "endendif"] {
+        let text = format!("{{% {} %}}", name);
+        assert_eq!(refused(&text), (ParseErrorKind::UnknownTag { name: String::from(name) }, 1, 1), "{}", text);
+    }
 }
 
 fn unmatched() {

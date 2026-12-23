@@ -32,29 +32,32 @@ pub fn parse_template(
 
 /// A tag up to its name, behind which the cursor stands.
 #[derive(Clone, Copy)]
-struct Tag {
+struct Tag<'a> {
     offset: usize,
     name: TagName,
+    /// The word of the name in the text, as an error shows it.
+    word: &'a str,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum TagName {
-    If,
+    Open(Pair),
+    End(Pair),
     Elif,
     Else,
-    EndIf,
-    For,
-    EndFor,
-    Block,
-    EndBlock,
-    Slot,
-    EndSlot,
-    Fill,
-    EndFill,
-    Component,
-    EndComponent,
     Include,
     Extends,
+}
+
+/// The tags with content, each closed by the tag of its own word behind `end`, such as `endif` for `if`.
+#[derive(Clone, Copy, PartialEq)]
+enum Pair {
+    If,
+    For,
+    Block,
+    Slot,
+    Fill,
+    Component,
 }
 
 struct Parser<'a> {
@@ -98,27 +101,18 @@ impl<'a> Parser<'a> {
                 Chunk::Tag => {
                     let tag = self.read_tag(start)?;
                     match tag.name {
-                        TagName::Block => {
+                        TagName::Open(Pair::Block) => {
                             let name = self.read_block_name(tag)?;
                             fills.push((String::from(name), self.read_fill(tag, nesting)?));
                         }
-                        TagName::If
-                        | TagName::For
-                        | TagName::Slot
-                        | TagName::Component
+                        TagName::Open(Pair::If | Pair::For | Pair::Slot | Pair::Component)
                         | TagName::Include
                         | TagName::Extends => {
                             return Err(self.cursor.fault(ParseErrorKind::ContentOutsideBlock, start));
                         }
-                        TagName::Elif
-                        | TagName::Else
-                        | TagName::EndIf
-                        | TagName::EndFor
-                        | TagName::EndBlock
-                        | TagName::EndSlot
-                        | TagName::Fill
-                        | TagName::EndFill
-                        | TagName::EndComponent => return Err(self.unexpected(tag)),
+                        TagName::Open(Pair::Fill) | TagName::End(_) | TagName::Elif | TagName::Else => {
+                            return Err(self.unexpected(tag));
+                        }
                     }
                 }
             }
@@ -128,7 +122,7 @@ impl<'a> Parser<'a> {
 
     /// Reads nodes into `body` up to a tag that is none, such as the one that closes it, and answers that
     /// tag, or `None` at the end of the text.
-    fn read_nodes(&mut self, body: &mut Vec<Node>, nesting: Nesting) -> Result<Option<Tag>, ParseError> {
+    fn read_nodes(&mut self, body: &mut Vec<Node>, nesting: Nesting) -> Result<Option<Tag<'a>>, ParseError> {
         loop {
             let (offset, chunk) = self.cursor.read_chunk()?;
             let kind = match chunk {
@@ -138,21 +132,16 @@ impl<'a> Parser<'a> {
                 Chunk::Tag => {
                     let tag = self.read_tag(offset)?;
                     match tag.name {
-                        TagName::If => self.read_if(tag, nesting)?,
-                        TagName::For => self.read_for(tag, nesting)?,
-                        TagName::Block => self.read_block(tag, nesting)?,
-                        TagName::Slot => self.read_slot(tag, nesting)?,
+                        TagName::Open(Pair::If) => self.read_if(tag, nesting)?,
+                        TagName::Open(Pair::For) => self.read_for(tag, nesting)?,
+                        TagName::Open(Pair::Block) => self.read_block(tag, nesting)?,
+                        TagName::Open(Pair::Slot) => self.read_slot(tag, nesting)?,
+                        TagName::Open(Pair::Component) => self.read_component(tag, nesting)?,
                         TagName::Include => self.read_include(tag)?,
-                        TagName::Component => self.read_component(tag, nesting)?,
-                        TagName::Elif
+                        TagName::Open(Pair::Fill)
+                        | TagName::End(_)
+                        | TagName::Elif
                         | TagName::Else
-                        | TagName::EndIf
-                        | TagName::EndFor
-                        | TagName::EndBlock
-                        | TagName::EndSlot
-                        | TagName::Fill
-                        | TagName::EndFill
-                        | TagName::EndComponent
                         | TagName::Extends => return Ok(Some(tag)),
                     }
                 }
@@ -241,10 +230,10 @@ impl<'a> Parser<'a> {
     fn read_else(
         &mut self,
         opening: Tag,
-        next: Tag,
+        next: Tag<'a>,
         start: Markup,
         nesting: Nesting,
-    ) -> Result<(Vec<Node>, Tag), ParseError> {
+    ) -> Result<(Vec<Node>, Tag<'a>), ParseError> {
         self.markup = start;
         if next.name != TagName::Else {
             return Ok((Vec::new(), next));
@@ -254,7 +243,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Reads content of the tag `opening` up to the next tag that is no node, and answers both.
-    fn read_branch(&mut self, opening: Tag, nesting: Nesting) -> Result<(Vec<Node>, Tag), ParseError> {
+    fn read_branch(&mut self, opening: Tag, nesting: Nesting) -> Result<(Vec<Node>, Tag<'a>), ParseError> {
         let mut body = Vec::new();
         match self.read_nodes(&mut body, nesting)? {
             Some(tag) => Ok((body, tag)),
@@ -264,10 +253,10 @@ impl<'a> Parser<'a> {
 
     /// Reads the rest of `tag`, which has to close `opening`.
     fn read_end(&mut self, opening: Tag, tag: Tag) -> Result<(), ParseError> {
-        if opening.name.closing() != Some(tag.name) {
-            return Err(self.unexpected(tag));
+        match (opening.name, tag.name) {
+            (TagName::Open(opened), TagName::End(ended)) if opened == ended => self.read_tag_end(),
+            _ => Err(self.unexpected(tag)),
         }
-        self.read_tag_end()
     }
 
     fn read_block(&mut self, tag: Tag, nesting: Nesting) -> Result<NodeKind, ParseError> {
@@ -372,7 +361,7 @@ impl<'a> Parser<'a> {
         let end = loop {
             match self.read_nodes(&mut beside, nesting)? {
                 None => return Err(self.cursor.fault(ParseErrorKind::UnclosedTag, tag.offset)),
-                Some(inner) if inner.name == TagName::Fill => {
+                Some(inner) if inner.name == TagName::Open(Pair::Fill) => {
                     let name = self.cursor.read_name()?;
                     if !names.insert(name) {
                         return Err(self.duplicate_fill(name, inner.offset));
@@ -423,10 +412,10 @@ impl<'a> Parser<'a> {
     }
 
     /// Reads the name of the tag that opens at `offset`.
-    fn read_tag(&mut self, offset: usize) -> Result<Tag, ParseError> {
+    fn read_tag(&mut self, offset: usize) -> Result<Tag<'a>, ParseError> {
         let word = self.cursor.read_word()?;
         match TagName::of(word) {
-            Some(name) => Ok(Tag { offset, name }),
+            Some(name) => Ok(Tag { offset, name, word }),
             None => Err(self.cursor.fault(ParseErrorKind::UnknownTag { name: String::from(word) }, offset)),
         }
     }
@@ -436,11 +425,11 @@ impl<'a> Parser<'a> {
     }
 
     fn unexpected(&self, tag: Tag) -> ParseError {
-        self.cursor.fault(ParseErrorKind::UnexpectedTag { name: String::from(tag.name.as_str()) }, tag.offset)
+        self.cursor.fault(ParseErrorKind::UnexpectedTag { name: String::from(tag.word) }, tag.offset)
     }
 
     fn misplaced(&self, tag: Tag) -> ParseError {
-        self.cursor.fault(ParseErrorKind::MisplacedPiece { name: String::from(tag.name.as_str()) }, tag.offset)
+        self.cursor.fault(ParseErrorKind::MisplacedPiece { name: String::from(tag.word) }, tag.offset)
     }
 
     /// Whether `body` holds nothing but whitespace; a comment leaves no node.
@@ -453,70 +442,32 @@ impl<'a> Parser<'a> {
 }
 
 impl TagName {
-    /// The tag that `word` names, if it names one.
+    /// The tag that `word` names, if it names one: `endelif` names none, since `elif` is no pair.
     fn of(word: &str) -> Option<TagName> {
-        Some(match word {
-            "if" => TagName::If,
-            "elif" => TagName::Elif,
-            "else" => TagName::Else,
-            "endif" => TagName::EndIf,
-            "for" => TagName::For,
-            "endfor" => TagName::EndFor,
-            "block" => TagName::Block,
-            "endblock" => TagName::EndBlock,
-            "slot" => TagName::Slot,
-            "endslot" => TagName::EndSlot,
-            "fill" => TagName::Fill,
-            "endfill" => TagName::EndFill,
-            "component" => TagName::Component,
-            "endcomponent" => TagName::EndComponent,
-            "include" => TagName::Include,
-            "extends" => TagName::Extends,
-            _ => return None,
-        })
-    }
-
-    /// The word that names the tag, as an error shows it.
-    fn as_str(self) -> &'static str {
-        match self {
-            TagName::If => "if",
-            TagName::Elif => "elif",
-            TagName::Else => "else",
-            TagName::EndIf => "endif",
-            TagName::For => "for",
-            TagName::EndFor => "endfor",
-            TagName::Block => "block",
-            TagName::EndBlock => "endblock",
-            TagName::Slot => "slot",
-            TagName::EndSlot => "endslot",
-            TagName::Fill => "fill",
-            TagName::EndFill => "endfill",
-            TagName::Component => "component",
-            TagName::EndComponent => "endcomponent",
-            TagName::Include => "include",
-            TagName::Extends => "extends",
+        match word {
+            "elif" => Some(TagName::Elif),
+            "else" => Some(TagName::Else),
+            "include" => Some(TagName::Include),
+            "extends" => Some(TagName::Extends),
+            _ => match word.strip_prefix("end") {
+                Some(opening) => Pair::of(opening).map(TagName::End),
+                None => Pair::of(word).map(TagName::Open),
+            },
         }
     }
+}
 
-    /// The tag that closes this one, or `None` for a tag that opens no content.
-    fn closing(self) -> Option<TagName> {
-        match self {
-            TagName::If => Some(TagName::EndIf),
-            TagName::For => Some(TagName::EndFor),
-            TagName::Block => Some(TagName::EndBlock),
-            TagName::Slot => Some(TagName::EndSlot),
-            TagName::Fill => Some(TagName::EndFill),
-            TagName::Component => Some(TagName::EndComponent),
-            TagName::Elif
-            | TagName::Else
-            | TagName::EndIf
-            | TagName::EndFor
-            | TagName::EndBlock
-            | TagName::EndSlot
-            | TagName::EndFill
-            | TagName::EndComponent
-            | TagName::Include
-            | TagName::Extends => None,
+impl Pair {
+    /// The pair that `word` opens, if it opens one.
+    fn of(word: &str) -> Option<Pair> {
+        match word {
+            "if" => Some(Pair::If),
+            "for" => Some(Pair::For),
+            "block" => Some(Pair::Block),
+            "slot" => Some(Pair::Slot),
+            "fill" => Some(Pair::Fill),
+            "component" => Some(Pair::Component),
+            _ => None,
         }
     }
 }
