@@ -25,6 +25,7 @@ mod template;
 mod timezone;
 mod tracing;
 mod url;
+mod websocket;
 
 fn main() {
     args::run();
@@ -47,4 +48,5 @@ fn main() {
     timezone::run();
     tracing::run();
     url::run();
+    websocket::run();
 }
