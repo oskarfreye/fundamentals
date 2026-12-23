@@ -148,7 +148,7 @@ match fetch(connect(), &mut cut, request) {
   | ----------------------------- | ---------------------- | ------------------------------------------------- |
   | `chain`                       | `ChainLimits::default()` | the work on a chain, as `rattlebell__x509` says |
   | `max_handshake_message_bytes` | 131,072                | the body of one handshake message                 |
-  | `max_messages_between_data`   | 32                     | the messages after the handshake without data     |
+  | `max_messages_between_data`   | 32                     | the messages after the handshake without data, but for one KeyUpdate per call of `update_keys` |
   | `max_empty_records`           | 32                     | the records without content in a row              |
   | `max_records_per_key`         | that of the suite      | the records one key of the client protects, 2 at least |
 

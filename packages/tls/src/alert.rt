@@ -1,6 +1,5 @@
 #![dialect(Rust)]
 
-use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
 use crate::codes::codes;
@@ -78,11 +77,5 @@ impl AlertDescription {
             _ => FATAL,
         };
         [level, self.code()]
-    }
-}
-
-impl fmt::Display for AlertDescription {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.name())
     }
 }

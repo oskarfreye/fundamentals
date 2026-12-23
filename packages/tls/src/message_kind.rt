@@ -1,6 +1,5 @@
 #![dialect(Rust)]
 
-use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
 use crate::codes::codes;
@@ -28,11 +27,5 @@ codes! {
         Finished = 20 "Finished",
         /// KeyUpdate.
         KeyUpdate = 24 "KeyUpdate",
-    }
-}
-
-impl fmt::Display for MessageKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.name())
     }
 }

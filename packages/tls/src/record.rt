@@ -15,11 +15,11 @@ pub(crate) const CHANGE_CIPHER_SPEC: [u8; 1] = [1];
 codes! {
     /// What a record carries, 5.1.
     pub(crate) enum ContentType: u8 {
-        ChangeCipherSpec = 20 "change_cipher_spec",
-        Alert = 21 "alert",
-        Handshake = 22 "handshake",
+        ChangeCipherSpec = 20,
+        Alert = 21,
+        Handshake = 22,
         /// The type of every protected record on the wire, too.
-        ApplicationData = 23 "application_data",
+        ApplicationData = 23,
     }
 }
 

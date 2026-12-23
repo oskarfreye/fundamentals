@@ -17,6 +17,11 @@ const TLS_1_2: u16 = 0x0303;
 /// The version of TLS 1.3, which stands in supported_versions alone.
 pub(crate) const TLS_1_3: u16 = 0x0304;
 
+/// The cipher suites the client offers, the preferred one first. The AES of `rattlebell__aead` has no table and no
+/// hardware, so ChaCha20 is the fastest here.
+pub(crate) const CIPHER_SUITES: [CipherSuite; 3] =
+    [CipherSuite::ChaCha20Poly1305Sha256, CipherSuite::Aes128GcmSha256, CipherSuite::Aes256GcmSha384];
+
 /// The number of the group X25519 (RFC 8446, 4.2.7).
 pub(crate) const X25519: u16 = 0x001d;
 
@@ -45,11 +50,10 @@ impl ClientHello {
             body.write_u16(TLS_1_2);
             body.write_bytes(&self.random);
             body.write_vector::<1>(|field| field.write_bytes(&self.session_id));
-            // The AES of `rattlebell__aead` has no table and no hardware, so ChaCha20 is the fastest here.
             body.write_vector::<2>(|suites| {
-                suites.write_u16(CipherSuite::ChaCha20Poly1305Sha256.code());
-                suites.write_u16(CipherSuite::Aes128GcmSha256.code());
-                suites.write_u16(CipherSuite::Aes256GcmSha384.code());
+                for suite in CIPHER_SUITES {
+                    suites.write_u16(suite.code());
+                }
             });
             // The one compression method, none.
             body.write_vector::<1>(|methods| methods.write_u8(0));

@@ -46,9 +46,9 @@ fn check_variants(suite: CipherSuite) {
     let variants: [fn(&mut Script); 9] = [
         |_| {},
         |script| script.cookie = Some(vec![5; 300]),
-        |script| script.request_context = Some(vec![]),
+        |script| script.requests_certificate = true,
         |script| {
-            script.request_context = Some(vec![6; 255]);
+            script.requests_certificate = true;
             script.cookie = Some(vec![5]);
         },
         // Every message in records of one byte, and with padding.

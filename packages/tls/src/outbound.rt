@@ -86,12 +86,14 @@ impl Outbound {
         }
     }
 
-    /// Sends an alert. All but user_canceled end the direction.
+    /// Sends an alert and ends the direction. A close_notify follows a user_canceled, which says nothing about the end
+    /// (6.1).
     pub(crate) fn send_alert(&mut self, alert: AlertDescription) {
         self.send(ContentType::Alert, &alert.encode());
-        if alert != AlertDescription::UserCanceled {
-            self.end();
+        if alert == AlertDescription::UserCanceled {
+            self.send(ContentType::Alert, &AlertDescription::CloseNotify.encode());
         }
+        self.end();
     }
 
     /// Ends the direction: its keys are dropped, and nothing more is sent.

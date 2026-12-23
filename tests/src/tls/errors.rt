@@ -152,7 +152,7 @@ fn check_errors() {
         (
             TlsError::UnexpectedCertificateContext,
             Some(Alert::IllegalParameter),
-            "the Certificate of the server has a context",
+            "the Certificate or the CertificateRequest of the server has a context",
         ),
         (
             TlsError::InvalidCertificate(certificate),

@@ -45,14 +45,22 @@ fn new_client(config: &ClientConfig, server_name: &str, seed: u8) -> Result<Clie
     Client::new(config, ServerName::parse(server_name).unwrap(), time, random)
 }
 
-/// A client of `config` and the server of `script` after a good handshake.
-fn connect(config: &ClientConfig, script: Script) -> (Client, Server) {
-    let mut client = new_client(config, "server.example", 1).unwrap();
+/// A client of `config` for `name` and the server of `script` at the end of their handshake, and how it ended.
+fn shake_hands(config: &ClientConfig, name: &str, script: Script) -> (Client, Server, Result<(), TlsError>) {
+    let mut client = new_client(config, name, 1).unwrap();
     let mut server = Server::new(script);
+    let mut result = Ok(());
     while client.state() == ConnectionState::Handshaking {
         let flight = server.answer_hello(&client.take_output());
-        assert_eq!(client.receive(&flight), Ok(()));
+        result = client.receive(&flight);
     }
+    (client, server, result)
+}
+
+/// A client of `config` and the server of `script` after a good handshake.
+fn connect(config: &ClientConfig, script: Script) -> (Client, Server) {
+    let (mut client, mut server, result) = shake_hands(config, "server.example", script);
+    assert_eq!(result, Ok(()));
     assert_eq!(client.state(), ConnectionState::Connected);
     assert!(client.take_plaintext().is_empty());
     server.take_finished(&client.take_output());

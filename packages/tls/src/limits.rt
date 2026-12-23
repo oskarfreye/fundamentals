@@ -31,7 +31,8 @@ impl Limits {
     }
 
     /// These limits with `messages` as the most handshake messages a server may send after the handshake with no data
-    /// and no call of `Client::update_keys` between them.
+    /// between them. One KeyUpdate for each call of `Client::update_keys` does not count, whenever it comes. A server
+    /// may answer several calls by one KeyUpdate, and may then send as many more that do not count as it left out.
     pub fn with_max_messages_between_data(self, messages: usize) -> Limits {
         let mut limits = self;
         limits.max_messages_between_data = messages;

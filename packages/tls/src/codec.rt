@@ -68,16 +68,6 @@ impl<'a> Reader<'a> {
         Ok(Reader { rest: content, message: self.message })
     }
 
-    /// Reads a vector of 16-bit codes, at least one, whose length takes 2 bytes.
-    pub(crate) fn read_codes(&mut self) -> Result<Vec<u16>, TlsError> {
-        let mut list = self.read_vector::<2>(2)?;
-        let mut codes = Vec::new();
-        while !list.is_empty() {
-            codes.push(list.read_u16()?);
-        }
-        Ok(codes)
-    }
-
     /// Every byte that is left.
     pub(crate) fn read_rest(&mut self) -> &'a [u8] {
         mem::take(&mut self.rest)

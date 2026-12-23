@@ -124,7 +124,7 @@ pub enum TlsError {
     /// The answer to the ALPN protocols is not one of them.
     InvalidAlpnProtocol,
 
-    /// The Certificate of the server has a context, which only the answer to a request has.
+    /// The Certificate or the CertificateRequest of the server has a context, which is empty in the handshake.
     UnexpectedCertificateContext,
     /// The certificate of the server is malformed.
     InvalidCertificate(CertificateError),
@@ -322,7 +322,9 @@ impl fmt::Display for TlsError {
             TlsError::CookieTooLong => "the cookie of the server is too long to send it back",
             TlsError::InvalidAlpnProtocol => "the server does not select one of the ALPN protocols that were offered",
 
-            TlsError::UnexpectedCertificateContext => "the Certificate of the server has a context",
+            TlsError::UnexpectedCertificateContext => {
+                "the Certificate or the CertificateRequest of the server has a context"
+            }
             TlsError::InvalidCertificate(error) => {
                 return write!(f, "the certificate of the server is malformed: {}", error);
             }

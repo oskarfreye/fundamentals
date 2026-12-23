@@ -59,8 +59,8 @@ pub struct Script {
     /// The cookie of a HelloRetryRequest before the ServerHello.
     pub cookie: Option<Vec<u8>>,
     pub encrypted_extensions: Extensions,
-    /// The context of a CertificateRequest.
-    pub request_context: Option<Vec<u8>>,
+    /// Whether a CertificateRequest follows the EncryptedExtensions.
+    pub requests_certificate: bool,
     /// The certificates in base64, the one of the server first.
     pub certificates: Vec<&'static str>,
     /// Changes the HelloRetryRequest.
@@ -93,7 +93,7 @@ impl Script {
             suite: CipherSuite::ChaCha20Poly1305Sha256,
             cookie: None,
             encrypted_extensions: Vec::new(),
-            request_context: None,
+            requests_certificate: false,
             certificates: vec![certificates::SERVER, certificates::INTERMEDIATE],
             change_retry: Box::new(|_| {}),
             change_hello: Box::new(|_| {}),
@@ -191,9 +191,9 @@ impl Server {
 
         let extensions = message(ENCRYPTED_EXTENSIONS, &encode_extensions(&self.script.encrypted_extensions));
         let mut messages = self.transcribe(ENCRYPTED_EXTENSIONS, extensions);
-        if let Some(context) = &self.script.request_context {
+        if self.script.requests_certificate {
             let schemes = vec![(SIGNATURE_ALGORITHMS, vector(2, &[8, 7])), (0x1234, vec![1])];
-            let body = [vector(1, context), encode_extensions(&schemes)].concat();
+            let body = [vec![0], encode_extensions(&schemes)].concat();
             messages.extend(self.transcribe(CERTIFICATE_REQUEST, message(CERTIFICATE_REQUEST, &body)));
         }
         let entries: Vec<Vec<u8>> = self.script.certificates.iter().map(|text| entry(&decode(text).unwrap())).collect();
@@ -238,8 +238,9 @@ impl Server {
         if !self.has_retried {
             expected.push((CHANGE_CIPHER_SPEC, vec![1]));
         }
-        if let Some(context) = &self.script.request_context {
-            let certificate = message(CERTIFICATE, &[vector(1, context), vec![0, 0, 0]].concat());
+        if self.script.requests_certificate {
+            // No context and no certificate.
+            let certificate = message(CERTIFICATE, &[0, 0, 0, 0]);
             self.transcript.add(&certificate);
             expected.push((HANDSHAKE, certificate));
         }

@@ -1,15 +1,15 @@
 #![dialect(Rust)]
 
-//! The states of the handshake of a client, RFC 8446, A.1. Each owns what the next message is checked with, and gives
-//! it up to the state after it:
+//! Where a connection stands, `Phase`, and the states of its handshake, RFC 8446, A.1. Each owns what the next message
+//! is checked with, and gives it up to the state after it:
 //!
 //! - `AwaitsServerHello`: the private key, the ClientHello, and what a HelloRetryRequest fixed.
-//! - `AwaitsEncryptedExtensions`: from here on the transcript and the master secret.
-//! - `AwaitsCertificate`: the ALPN protocol, and the CertificateRequest if one came.
+//! - `AwaitsEncryptedExtensions`: from here on the transcript and the master secret, a `Session`.
+//! - `AwaitsCertificate`: from here on what the two sides agreed on, a `Negotiated`.
 //! - `AwaitsCertificateVerify`: the `VerifiedServer` of the chain.
 //! - `AwaitsFinished`: the `ServerProof` of the signature.
 //!
-//! The Finished ends them in a `Connection`. A message that a state does not take is unexpected.
+//! The Finished ends them in `Phase::Connected`. A message that a state does not take is unexpected.
 
 use rattlebell__datetime::DateTime;
 use rattlebell__tls_keys::{CipherSuite, HandshakeKeys, MasterSecret, Transcript};
@@ -24,10 +24,22 @@ use crate::hello::{ClientHello, Expectations};
 use crate::inbound::Inbound;
 use crate::message_kind::MessageKind;
 use crate::messages::{
-    empty_certificate, CertificateRequest, CertificateVerify, EncryptedExtensions, HandshakeMessage, HelloAnswer,
+    empty_certificate, CertificateRequest, CertificateVerify, EncryptedExtensions, HandshakeMessage,
     HelloRetryRequest, ServerCertificate, ServerHello,
 };
 use crate::outbound::Outbound;
+
+/// Where a connection stands.
+pub(crate) enum Phase {
+    Handshaking(Handshake),
+    /// The server is proven.
+    Connected {
+        /// The protocol the server selected by ALPN.
+        alpn_protocol: Option<Vec<u8>>,
+    },
+    /// The connection is over by this error.
+    Aborted(TlsError),
+}
 
 /// The state between two messages of the server.
 pub(crate) enum Handshake {
@@ -36,17 +48,6 @@ pub(crate) enum Handshake {
     Certificate(AwaitsCertificate),
     CertificateVerify(AwaitsCertificateVerify),
     Finished(AwaitsFinished),
-}
-
-/// Where a message leads to.
-pub(crate) enum Progress {
-    Handshaking(Handshake),
-    Connected(Connection),
-}
-
-/// What the handshake agreed on, once the server is proven.
-pub(crate) struct Connection {
-    pub(crate) alpn_protocol: Option<Vec<u8>>,
 }
 
 impl Handshake {
@@ -66,23 +67,21 @@ impl Handshake {
         Some((Handshake::ServerHello(AwaitsServerHello { private_key, hello, expectations, sent }), message))
     }
 
-    /// The state after `message`. What it changes about the records goes to `inbound` and `outbound`.
+    /// Where the connection stands after `message`. What it changes about the records goes to `inbound` and `outbound`.
     pub(crate) fn receive(
         self,
         message: &HandshakeMessage,
         inbound: &mut Inbound,
         outbound: &mut Outbound,
-    ) -> Result<Progress, TlsError> {
+    ) -> Result<Phase, TlsError> {
         let next = match self {
             Handshake::ServerHello(state) => state.receive(message, inbound, outbound)?,
             Handshake::EncryptedExtensions(state) => Handshake::Certificate(state.receive(message)?),
             Handshake::Certificate(state) => state.receive(message)?,
             Handshake::CertificateVerify(state) => Handshake::Finished(state.receive(message)?),
-            Handshake::Finished(state) => {
-                return Ok(Progress::Connected(state.receive(message, inbound, outbound)?));
-            }
+            Handshake::Finished(state) => return state.receive(message, inbound, outbound),
         };
-        Ok(Progress::Handshaking(next))
+        Ok(Phase::Handshaking(next))
     }
 }
 
@@ -108,24 +107,20 @@ impl AwaitsServerHello {
         inbound: &mut Inbound,
         outbound: &mut Outbound,
     ) -> Result<Handshake, TlsError> {
-        match message.read::<HelloAnswer>()? {
-            HelloAnswer::RetryRequest(request) => self.retry(request, message, outbound).map(Handshake::ServerHello),
-            HelloAnswer::ServerHello(answer) => {
-                self.agree(answer, message, inbound, outbound).map(Handshake::EncryptedExtensions)
-            }
+        if message.is_retry_request() {
+            self.retry(message, outbound).map(Handshake::ServerHello)
+        } else {
+            self.agree(message, inbound, outbound).map(Handshake::EncryptedExtensions)
         }
     }
 
-    /// Sends the ClientHello again with the cookie.
-    fn retry(
-        self,
-        request: HelloRetryRequest,
-        message: &HandshakeMessage,
-        outbound: &mut Outbound,
-    ) -> Result<AwaitsServerHello, TlsError> {
+    /// Sends the ClientHello again with the cookie. A second HelloRetryRequest is refused unread, whatever it asks for
+    /// (4.1.4).
+    fn retry(self, message: &HandshakeMessage, outbound: &mut Outbound) -> Result<AwaitsServerHello, TlsError> {
         let Sent::First { message: first } = self.sent else {
             return Err(TlsError::SecondRetryRequest);
         };
+        let request = message.read::<HelloRetryRequest>()?;
         self.hello.check_session_id(&request.session_id)?;
         let second =
             self.hello.encode(&self.expectations, Some(&request.cookie)).ok_or(TlsError::CookieTooLong)?;
@@ -143,11 +138,11 @@ impl AwaitsServerHello {
     /// Derives the keys of the handshake, which protect both directions from here on.
     fn agree(
         self,
-        answer: ServerHello,
         message: &HandshakeMessage,
         inbound: &mut Inbound,
         outbound: &mut Outbound,
     ) -> Result<AwaitsEncryptedExtensions, TlsError> {
+        let answer = message.read::<ServerHello>()?;
         self.hello.check_session_id(&answer.session_id)?;
         let suite = answer.suite;
         let mut transcript = match self.sent {
@@ -203,53 +198,58 @@ impl AwaitsEncryptedExtensions {
             }
         }
         session.transcript.add(message.encoding());
-        Ok(AwaitsCertificate { session, expectations, alpn_protocol, request: None })
+        let negotiated = Negotiated { session, alpn_protocol, wants_certificate: false };
+        Ok(AwaitsCertificate { negotiated, expectations })
     }
 }
 
-pub(crate) struct AwaitsCertificate {
+/// What the two sides agreed on before the server proves itself, which every state from here on hands on.
+struct Negotiated {
     session: Session,
-    expectations: Expectations,
     alpn_protocol: Option<Vec<u8>>,
-    request: Option<CertificateRequest>,
+    /// Whether a CertificateRequest came, which the client answers.
+    wants_certificate: bool,
+}
+
+pub(crate) struct AwaitsCertificate {
+    negotiated: Negotiated,
+    expectations: Expectations,
 }
 
 impl AwaitsCertificate {
     /// Takes one CertificateRequest at most, and then the Certificate.
-    fn receive(mut self, message: &HandshakeMessage) -> Result<Handshake, TlsError> {
-        if message.kind() == MessageKind::CertificateRequest && self.request.is_none() {
-            self.request = Some(message.read()?);
-            self.session.transcript.add(message.encoding());
-            return Ok(Handshake::Certificate(self));
+    fn receive(self, message: &HandshakeMessage) -> Result<Handshake, TlsError> {
+        let AwaitsCertificate { mut negotiated, expectations } = self;
+        if message.kind() == MessageKind::CertificateRequest && !negotiated.wants_certificate {
+            message.read::<CertificateRequest>()?;
+            negotiated.wants_certificate = true;
+            negotiated.session.transcript.add(message.encoding());
+            return Ok(Handshake::Certificate(AwaitsCertificate { negotiated, expectations }));
         }
-        let server = check_chain(&message.read::<ServerCertificate>()?, &self.expectations)?;
-        self.session.transcript.add(message.encoding());
-        let AwaitsCertificate { session, alpn_protocol, request, .. } = self;
-        Ok(Handshake::CertificateVerify(AwaitsCertificateVerify { session, alpn_protocol, request, server }))
+        let server = check_chain(&message.read::<ServerCertificate>()?, &expectations)?;
+        negotiated.session.transcript.add(message.encoding());
+        Ok(Handshake::CertificateVerify(AwaitsCertificateVerify { negotiated, server }))
     }
 }
 
 pub(crate) struct AwaitsCertificateVerify {
-    session: Session,
-    alpn_protocol: Option<Vec<u8>>,
-    request: Option<CertificateRequest>,
+    negotiated: Negotiated,
     server: VerifiedServer,
 }
 
 impl AwaitsCertificateVerify {
     fn receive(self, message: &HandshakeMessage) -> Result<AwaitsFinished, TlsError> {
-        let AwaitsCertificateVerify { mut session, alpn_protocol, request, server } = self;
+        let AwaitsCertificateVerify { mut negotiated, server } = self;
         let verify = message.read::<CertificateVerify>()?;
-        let proof = ServerProof::check(server, &session.transcript.hash(), &verify)?;
-        session.transcript.add(message.encoding());
-        Ok(AwaitsFinished { session, alpn_protocol, request, proof })
+        let transcript = &mut negotiated.session.transcript;
+        let proof = ServerProof::check(server, &transcript.hash(), &verify)?;
+        transcript.add(message.encoding());
+        Ok(AwaitsFinished { negotiated, proof })
     }
 }
 
 pub(crate) struct AwaitsFinished {
-    session: Session,
-    alpn_protocol: Option<Vec<u8>>,
-    request: Option<CertificateRequest>,
+    negotiated: Negotiated,
     proof: ServerProof,
 }
 
@@ -260,18 +260,18 @@ impl AwaitsFinished {
         message: &HandshakeMessage,
         inbound: &mut Inbound,
         outbound: &mut Outbound,
-    ) -> Result<Connection, TlsError> {
-        let AwaitsFinished { session: Session { mut transcript, master, max_records }, alpn_protocol, request, proof } =
-            self;
+    ) -> Result<Phase, TlsError> {
+        let AwaitsFinished { negotiated: Negotiated { session, alpn_protocol, wants_certificate }, proof } = self;
+        let Session { mut transcript, master, max_records } = session;
         let keys = proof.finish(master, &mut transcript, message, inbound)?;
         inbound.replace_keys(keys.server)?;
-        if let Some(CertificateRequest { context }) = request {
-            let certificate = empty_certificate(&context);
+        if wants_certificate {
+            let certificate = empty_certificate();
             outbound.send_message(&certificate);
             transcript.add(&certificate);
         }
         outbound.send_finished(&transcript.hash());
         outbound.replace_keys(keys.client, max_records);
-        Ok(Connection { alpn_protocol })
+        Ok(Phase::Connected { alpn_protocol })
     }
 }

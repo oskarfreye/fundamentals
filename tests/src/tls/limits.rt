@@ -2,13 +2,13 @@
 //! `faults`.
 
 use rattlebell__base64::decode;
-use rattlebell__tls::{ConnectionState, Limits, MessageKind, TlsError};
+use rattlebell__tls::{Limits, MessageKind, TlsError};
 use rattlebell__x509::{ChainError, ChainErrorKind, ChainLimits};
 
 use super::certificates::{INTERMEDIATE, SERVER};
 use super::handshakes::ticket;
 use super::server::{plain, Script, Server, ALERT, APPLICATION_DATA, CHANGE_CIPHER_SPEC, HANDSHAKE, SERVER_HELLO};
-use super::{check_aborted, config, connect, new_client};
+use super::{check_aborted, config, connect, new_client, shake_hands};
 use crate::lawful;
 
 pub fn run() {
@@ -32,16 +32,12 @@ fn check_values() {
 }
 
 /// The outcome of a good handshake under `limits`, but for them.
-fn handshake(limits: Limits) -> Result<ConnectionState, TlsError> {
-    let mut client = new_client(&config().with_limits(limits), "server.example", 1).unwrap();
-    let mut server = Server::new(Script::new());
-    let flight = server.answer_hello(&client.take_output());
-    let result = client.receive(&flight);
+fn handshake(limits: Limits) -> Result<(), TlsError> {
+    let (client, mut server, result) = shake_hands(&config().with_limits(limits), "server.example", Script::new());
     if let Err(error) = result {
         check_aborted(client, &mut server, error);
-        return Err(error);
     }
-    Ok(client.state())
+    result
 }
 
 fn check_message_length() {
@@ -49,7 +45,7 @@ fn check_message_length() {
     // length and that of no extensions.
     let length = 1 + 3 + [SERVER, INTERMEDIATE].map(|text| 3 + decode(text).unwrap().len() + 2).iter().sum::<usize>();
     let limits = Limits::default();
-    assert_eq!(handshake(limits.with_max_handshake_message_bytes(length)), Ok(ConnectionState::Connected));
+    assert_eq!(handshake(limits.with_max_handshake_message_bytes(length)), Ok(()));
     let error = TlsError::MessageTooLong { message: MessageKind::Certificate, length };
     assert_eq!(handshake(limits.with_max_handshake_message_bytes(length - 1)), Err(error));
 
@@ -64,14 +60,17 @@ fn check_message_length() {
 
 fn check_chain() {
     let with_certificates = |count| Limits::default().with_chain(ChainLimits::default().with_max_certificates(count));
-    assert_eq!(handshake(with_certificates(3)), Ok(ConnectionState::Connected));
+    assert_eq!(handshake(with_certificates(3)), Ok(()));
     let error = ChainError { depth: 2, kind: ChainErrorKind::TooManyCertificates };
     assert_eq!(handshake(with_certificates(2)), Err(TlsError::InvalidChain(error)));
 }
 
 fn check_messages_between_data() {
-    let config = config().with_limits(Limits::default().with_max_messages_between_data(3));
-    let (mut client, mut server) = connect(&config, Script::new());
+    let connect_with = |messages| {
+        let limits = Limits::default().with_max_messages_between_data(messages);
+        connect(&config().with_limits(limits), Script::new())
+    };
+    let (mut client, mut server) = connect_with(3);
     // A KeyUpdate counts as a ticket does, and data starts again.
     for _ in 0..2 {
         let messages =
@@ -81,18 +80,26 @@ fn check_messages_between_data() {
         assert_eq!(client.receive(&server.seal(APPLICATION_DATA, b"")), Ok(()));
         assert_eq!(client.receive(&server.seal(APPLICATION_DATA, b"x")), Ok(()));
     }
-    for _ in 0..3 {
-        assert_eq!(client.receive(&server.update_keys(0)), Ok(()));
-    }
-    // What the caller asked for is no flood.
-    client.update_keys().unwrap();
-    for _ in 0..3 {
-        assert_eq!(client.receive(&server.update_keys(0)), Ok(()));
-    }
     client.take_plaintext();
+
+    // The answers to the calls of the caller do not count, however many come at once.
+    for _ in 0..5 {
+        client.update_keys().unwrap();
+    }
+    server.open(&client.take_output());
+    for _ in 0..5 {
+        assert_eq!(client.receive(&server.update_keys(0)), Ok(()));
+    }
+    for _ in 0..3 {
+        assert_eq!(client.receive(&server.update_keys(0)), Ok(()));
+    }
     let error = TlsError::TooManyMessages;
-    assert_eq!(client.receive(&server.seal(HANDSHAKE, &ticket())), Err(error));
+    assert_eq!(client.receive(&server.update_keys(0)), Err(error));
     check_aborted(client, &mut server, error);
+
+    let (mut client, mut server) = connect_with(0);
+    client.update_keys().unwrap();
+    assert_eq!(client.receive(&server.update_keys(0)), Ok(()));
 }
 
 fn check_empty_records() {

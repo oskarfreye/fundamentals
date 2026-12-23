@@ -2,20 +2,21 @@
 //! hands over no plaintext.
 
 use rattlebell__base64::decode;
-use rattlebell__tls::{Client, ClientConfig, ConnectionState, ExtensionFault, MessageKind, TlsError};
+use rattlebell__tls::{Client, ClientConfig, ExtensionFault, MessageKind, TlsError};
 use rattlebell__tls_keys::CipherSuite;
 use rattlebell__x509::{Certificate, ChainError, ChainErrorKind};
 
 use super::certificates::{EXPIRED, INTERMEDIATE, ROOT, SERVER, STRANGER};
 use super::handshakes::ticket;
 use super::server::{
-    certificate_verify, encode_extensions, entry, header, message, plain, sign, vector, Extra, Hello, Script, Server,
-    ALERT, ALPN, APPLICATION_DATA, CERTIFICATE, CERTIFICATE_REQUEST, CERTIFICATE_VERIFY, CHANGE_CIPHER_SPEC, COOKIE,
-    ENCRYPTED_EXTENSIONS, FINISHED, HANDSHAKE, KEY_SHARE, KEY_UPDATE, NEW_SESSION_TICKET, SERVER_HELLO, SERVER_NAME,
-    SIGNATURE_ALGORITHMS, SUPPORTED_VERSIONS,
+    certificate_verify, encode_extensions, entry, header, message, plain, retry_random, sign, vector, Extra, Hello,
+    Script, Server, ALERT, ALPN, APPLICATION_DATA, CERTIFICATE, CERTIFICATE_REQUEST, CERTIFICATE_VERIFY,
+    CHANGE_CIPHER_SPEC, COOKIE, ENCRYPTED_EXTENSIONS, FINISHED, HANDSHAKE, KEY_SHARE, KEY_UPDATE, NEW_SESSION_TICKET,
+    SERVER_HELLO, SERVER_NAME, SIGNATURE_ALGORITHMS, SUPPORTED_VERSIONS,
 };
-use super::{check_aborted, config, connect, new_client};
+use super::{check_aborted, config, connect, new_client, shake_hands};
 use crate::patterns::with_changed_bit;
+use crate::tags::wrong_tags;
 
 /// An extension the client does not know.
 const UNKNOWN: u16 = 0x1234;
@@ -48,18 +49,9 @@ fn extension_error(message: MessageKind, extension: u16, fault: ExtensionFault) 
 
 /// Checks that the handshake of `script` with a client of `config` for `name` ends in `error`.
 fn check_script(config: &ClientConfig, name: &str, script: Script, error: TlsError) {
-    let mut client = new_client(config, name, 1).unwrap();
-    let mut server = Server::new(script);
-    loop {
-        let flight = server.answer_hello(&client.take_output());
-        match client.receive(&flight) {
-            Ok(()) => assert_eq!(client.state(), ConnectionState::Handshaking, "no {error}"),
-            Err(answer) => {
-                assert_eq!(answer, error);
-                return check_aborted(client, &mut server, error);
-            }
-        }
-    }
+    let (client, mut server, result) = shake_hands(config, name, script);
+    assert_eq!(result, Err(error));
+    check_aborted(client, &mut server, error);
 }
 
 /// Checks the error for `replacement` in the place of the message of the kind `kind`.
@@ -188,14 +180,20 @@ fn check_retry_request() {
     script.change_hello = Box::new(|hello| hello.suite = CipherSuite::Aes128GcmSha256.code());
     check_script(&config(), "server.example", script, TlsError::CipherSuiteChanged);
 
-    // A second one has the random and the cookie of the first.
-    let mut script = with_cookie(vec![5; 8]);
-    script.change_hello = Box::new(|hello| {
-        remove_extension(hello, KEY_SHARE);
-        add_extension(hello, COOKIE, &[0, 1, 1]);
-        hello.random = super::server::retry_random();
-    });
-    check_script(&config(), "server.example", script, TlsError::SecondRetryRequest);
+    // A second one is a fault whatever it asks for: a cookie, nothing, the share that is there, or P-256.
+    for asked in [
+        vec![(COOKIE, vec![0, 1, 1])],
+        vec![],
+        vec![(KEY_SHARE, vec![0, 29])],
+        vec![(KEY_SHARE, vec![0, 23])],
+    ] {
+        let mut script = with_cookie(vec![5; 8]);
+        script.change_hello = Box::new(move |hello| {
+            hello.random = retry_random();
+            hello.extensions = Some([vec![(SUPPORTED_VERSIONS, vec![3, 4])], asked.clone()].concat());
+        });
+        check_script(&config(), "server.example", script, TlsError::SecondRetryRequest);
+    }
 
     // A cookie that does not fit beside 60,000 bytes of ALPN protocols.
     let protocols = config().with_alpn_protocols(&[&[b'a'; 249][..]; 240]).unwrap();
@@ -247,24 +245,28 @@ fn check_encrypted_extensions() {
 fn check_certificate_request() {
     let kind = MessageKind::CertificateRequest;
     let schemes = (SIGNATURE_ALGORITHMS, vector(2, &[8, 7]));
-    for (extensions, error) in [
-        (vec![], extension_error(kind, SIGNATURE_ALGORITHMS, ExtensionFault::Missing)),
-        (vec![(SIGNATURE_ALGORITHMS, vec![0, 0])], malformed(kind)),
-        (vec![schemes.clone(), schemes.clone()], extension_error(kind, SIGNATURE_ALGORITHMS, ExtensionFault::Repeated)),
-        (vec![schemes.clone(), (KEY_SHARE, vec![])], extension_error(kind, KEY_SHARE, ExtensionFault::Misplaced)),
-        (
-            vec![(UNKNOWN, vec![]), schemes.clone(), (UNKNOWN, vec![])],
-            extension_error(kind, UNKNOWN, ExtensionFault::Repeated),
-        ),
+    let extension = |code, fault| extension_error(kind, code, fault);
+    let repeated = vec![schemes.clone(), schemes.clone()];
+    let unknown_twice = vec![(UNKNOWN, vec![]), schemes.clone(), (UNKNOWN, vec![])];
+    let none: &[u8] = &[];
+    for (context, extensions, error) in [
+        // Only a request after the handshake has a context.
+        (&[7][..], vec![schemes.clone()], TlsError::UnexpectedCertificateContext),
+        (none, vec![], extension(SIGNATURE_ALGORITHMS, ExtensionFault::Missing)),
+        (none, vec![(SIGNATURE_ALGORITHMS, vec![0, 0])], malformed(kind)),
+        (none, vec![(SIGNATURE_ALGORITHMS, vec![0, 3, 8, 7, 8])], malformed(kind)),
+        (none, vec![(SIGNATURE_ALGORITHMS, vec![0, 2, 8, 7, 0])], malformed(kind)),
+        (none, repeated, extension(SIGNATURE_ALGORITHMS, ExtensionFault::Repeated)),
+        (none, vec![schemes.clone(), (KEY_SHARE, vec![])], extension(KEY_SHARE, ExtensionFault::Misplaced)),
+        (none, unknown_twice, extension(UNKNOWN, ExtensionFault::Repeated)),
     ] {
-        let mut script = Script::with_change(CERTIFICATE_REQUEST, move |_| {
-            vec![message(CERTIFICATE_REQUEST, &[vec![0], encode_extensions(&extensions)].concat())]
-        });
-        script.request_context = Some(vec![]);
+        let request = message(CERTIFICATE_REQUEST, &[vector(1, context), encode_extensions(&extensions)].concat());
+        let mut script = Script::with_change(CERTIFICATE_REQUEST, move |_| vec![request.clone()]);
+        script.requests_certificate = true;
         check_script(&config(), "server.example", script, error);
     }
     let mut twice = Script::with_change(CERTIFICATE_REQUEST, |request| vec![request.clone(), request]);
-    twice.request_context = Some(vec![]);
+    twice.requests_certificate = true;
     check_script(&config(), "server.example", twice, unexpected(kind));
 }
 
@@ -334,14 +336,11 @@ fn check_certificate_verify() {
 }
 
 fn check_finished() {
-    let changes: [fn(Vec<u8>) -> Vec<u8>; 4] = [
-        |finished| with_changed_bit(&finished, 4),
-        |finished| message(FINISHED, &finished[4..35]),
-        |finished| message(FINISHED, &[&finished[4..], &[0]].concat()),
-        |_| message(FINISHED, &[]),
-    ];
-    for change in changes {
-        let script = Script::with_change(FINISHED, move |finished| vec![change(finished)]);
+    // The content is known only once the server sends it, so each round picks one of its wrong ones.
+    for index in 0..wrong_tags(&[0; 32]).len() {
+        let script = Script::with_change(FINISHED, move |finished| {
+            vec![message(FINISHED, &wrong_tags(&finished[4..])[index])]
+        });
         check_script(&config(), "server.example", script, TlsError::InvalidFinished);
     }
 }
