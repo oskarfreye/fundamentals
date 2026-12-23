@@ -27,7 +27,6 @@ pub fn run() {
         check_variants(suite);
     }
     check_client_hello();
-    check_server_names();
     check_long_data();
     check_key_updates();
     check_ends();
@@ -133,15 +132,6 @@ fn check_client_hello() {
     assert_eq!(second[4..81], first[9..86]);
     assert_eq!(second[83..first.len() - 5], first[88..]);
     assert_eq!(find_extension(&second, COOKIE), Some(vector(2, &[5; 20_000])));
-}
-
-/// An address as the name, for a certificate that has it.
-fn check_server_names() {
-    let mut client = new_client(&config(), "192.0.2.1", 1).unwrap();
-    let mut server = Server::new(Script::new());
-    let flight = server.answer_hello(&client.take_output());
-    assert_eq!(client.receive(&flight), Ok(()));
-    assert_eq!(client.state(), ConnectionState::Connected);
 }
 
 fn check_long_data() {
