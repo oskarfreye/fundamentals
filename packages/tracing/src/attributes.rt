@@ -49,8 +49,8 @@ impl Attributes {
         self.entries.is_empty()
     }
 
-    /// How many attributes were dropped, for an empty key or beyond the limit of a collection. Every
-    /// form writes the number.
+    /// How many attributes were dropped, for an empty key or beyond the limit of a collection. The JSON
+    /// line and OTLP write the number, but of a map within a value, for which OTLP has no place.
     pub fn dropped(&self) -> u32 {
         self.dropped
     }
