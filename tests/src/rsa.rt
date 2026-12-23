@@ -21,12 +21,11 @@ mod wycheproof {
     pub mod pss_salt_lengths;
 }
 
-use rattlebell__hex::decode;
 use rattlebell__rsa::{InvalidSignature, KeyError, Pkcs1Digest, PublicKey, SizeLimits, SizeLimitsError};
 use rattlebell__sha2::{Digest, Sha224, Sha256, Sha384, Sha512};
 
 use crate::lawful;
-use crate::vectors::check_rows;
+use crate::vectors::{check_rows, from_hex};
 
 /// The exponent 65537.
 const EXPONENT: [u8; 3] = [1, 0, 1];
@@ -103,13 +102,13 @@ fn check_rfc8448() {
         rfc8448::ENCRYPTED_EXTENSIONS,
         rfc8448::CERTIFICATE,
     ] {
-        transcript.update(&decode(message).unwrap());
+        transcript.update(&from_hex(message));
     }
     let mut content = vec![0x20; 64];
     content.extend_from_slice(b"TLS 1.3, server CertificateVerify\0");
     content.extend_from_slice(transcript.finalize().as_ref());
 
-    let signature = decode(rfc8448::SIGNATURE).unwrap();
+    let signature = from_hex(rfc8448::SIGNATURE);
     assert_eq!(key.verify_pss::<Sha256>(&content, &signature, 32), Ok(()));
     content[0] ^= 1;
     assert_eq!(key.verify_pss::<Sha256>(&content, &signature, 32), Err(InvalidSignature));
@@ -124,7 +123,7 @@ fn check_made_signatures() {
 /// Salts and digests no key can hold, which end in the error and in no panic.
 fn check_hostile_input() {
     let key = key_of(rfc8448::SERVER_KEY);
-    let signature = decode(rfc8448::SIGNATURE).unwrap();
+    let signature = from_hex(rfc8448::SIGNATURE);
     for salt_length in [62, 63, 64, 128, usize::MAX - 65, usize::MAX - 1, usize::MAX] {
         assert_eq!(key.verify_pss::<Sha512>(b"", &signature, salt_length), Err(InvalidSignature));
     }
@@ -249,7 +248,7 @@ fn check_laws() {
 
 /// The key of a modulus and an exponent in hexadecimal.
 fn key_of([modulus, exponent]: [&str; 2]) -> PublicKey {
-    PublicKey::new(&decode(modulus).unwrap(), &decode(exponent).unwrap(), SizeLimits::widest()).unwrap()
+    PublicKey::new(&from_hex(modulus), &from_hex(exponent), SizeLimits::widest()).unwrap()
 }
 
 /// The number 2^(`bits` - 1) + 1.
