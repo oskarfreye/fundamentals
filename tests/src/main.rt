@@ -22,6 +22,7 @@ mod sha1;
 mod sha2;
 mod splits;
 mod template;
+mod timezone;
 mod tracing;
 mod url;
 
@@ -43,6 +44,7 @@ fn main() {
     sha1::run();
     sha2::run();
     template::run();
+    timezone::run();
     tracing::run();
     url::run();
 }
