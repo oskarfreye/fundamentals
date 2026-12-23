@@ -1,0 +1,63 @@
+#![dialect(Rust)]
+
+use std::fmt;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
+
+/// How severe a log record is, one level for each range of severity of OpenTelemetry. The order runs
+/// from the least severe to the most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Level {
+    /// A fine-grained step, of use only while someone looks for a fault.
+    Trace,
+    /// A step of use while someone looks for a fault.
+    Debug,
+    /// Something happened, as it should.
+    Info,
+    /// No fault, but likely more important than `Info`.
+    Warn,
+    /// Something went wrong.
+    Error,
+    /// The program or the system cannot go on.
+    Fatal,
+}
+
+impl Level {
+    /// The short name of the level in OpenTelemetry, in upper case, such as `INFO`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Level::Trace => "TRACE",
+            Level::Debug => "DEBUG",
+            Level::Info => "INFO",
+            Level::Warn => "WARN",
+            Level::Error => "ERROR",
+            Level::Fatal => "FATAL",
+        }
+    }
+
+    /// The severity number of OpenTelemetry, the first one of the range of the level: 1, 5, 9, 13, 17,
+    /// or 21.
+    pub fn severity_number(&self) -> u8 {
+        match self {
+            Level::Trace => 1,
+            Level::Debug => 5,
+            Level::Info => 9,
+            Level::Warn => 13,
+            Level::Error => 17,
+            Level::Fatal => 21,
+        }
+    }
+
+    /// The level of a `name` in any case, or `None` for any other text.
+    pub(crate) fn parse(name: &str) -> Option<Level> {
+        [Level::Trace, Level::Debug, Level::Info, Level::Warn, Level::Error, Level::Fatal]
+            .into_iter()
+            .find(|level| level.name().eq_ignore_ascii_case(name))
+    }
+}
+
+/// Writes the short name, such as `INFO`.
+impl fmt::Display for Level {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}

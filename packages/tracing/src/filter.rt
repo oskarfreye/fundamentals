@@ -1,0 +1,53 @@
+#![dialect(Rust)]
+
+use std::fmt;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
+
+use crate::level::Level;
+
+/// Which log records to write, by their target and their level, such as `info,http=debug`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Filter {
+    default: Option<Level>,
+    directives: Vec<(String, Option<Level>)>,
+}
+
+/// Why a text is no filter. Every index counts bytes of the text from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FilterError {
+    /// A level is none of the names.
+    UnknownLevel {
+        /// Where the level starts.
+        index: usize,
+    },
+}
+
+impl Filter {
+    /// The filter that writes a record of `level` or above, whatever its target is.
+    pub fn at(level: Level) -> Filter {
+        Filter { default: Some(level), directives: Vec::new() }
+    }
+
+    /// The filter of a text.
+    pub fn parse(text: &str) -> Result<Filter, FilterError> {
+        Filter::parse_with(text, 128)
+    }
+
+    /// The filter of a text of at most `max_directives` directives.
+    pub fn parse_with(_text: &str, _max_directives: usize) -> Result<Filter, FilterError> {
+        Err(FilterError::UnknownLevel { index: 0 })
+    }
+
+    /// Whether to write a record of `target` at `level`.
+    pub fn enabled(&self, _target: &str, _level: Level) -> bool {
+        self.directives.is_empty() && self.default.is_some()
+    }
+}
+
+impl fmt::Display for FilterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FilterError::UnknownLevel { index } => write!(f, "no level at index {}", index),
+        }
+    }
+}

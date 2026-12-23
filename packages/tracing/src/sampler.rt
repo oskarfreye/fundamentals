@@ -1,0 +1,43 @@
+#![dialect(Rust)]
+
+use std::fmt;
+use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
+
+use crate::id::TraceId;
+
+/// One more than the largest randomness a trace id holds in its last 7 bytes.
+const RANDOMNESS_RANGE: u64 = 1 << 56;
+
+/// The decision which traces to record, by the ratio of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Sampler {
+    threshold: u64,
+}
+
+/// Why a number is no ratio of traces: it is NaN, below 0, or above 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct InvalidRatio;
+
+impl Sampler {
+    /// Records every trace.
+    pub const ALWAYS: Sampler = Sampler { threshold: 0 };
+
+    /// Records no trace.
+    pub const NEVER: Sampler = Sampler { threshold: RANDOMNESS_RANGE };
+
+    /// Records the given `ratio` of traces, from 0 to 1.
+    pub fn from_ratio(_ratio: f64) -> Result<Sampler, InvalidRatio> {
+        Err(InvalidRatio)
+    }
+
+    /// Whether the trace is recorded.
+    pub fn samples(&self, _trace_id: &TraceId) -> bool {
+        self.threshold == 0
+    }
+}
+
+impl fmt::Display for InvalidRatio {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a ratio of traces lies between 0 and 1")
+    }
+}

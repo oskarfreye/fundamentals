@@ -1,0 +1,7 @@
+#![dialect(Rust)]
+
+/// Whether a terminal could act on `character` in place of showing it, or a reader take it for the end
+/// of a line. No line holds such a character as it is.
+pub(crate) fn is_unsafe(character: char) -> bool {
+    character.is_control()
+}

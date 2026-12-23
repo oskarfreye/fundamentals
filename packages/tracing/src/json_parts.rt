@@ -1,0 +1,3 @@
+#![dialect(Rust)]
+
+//! What the JSON line and OTLP write alike.

@@ -1,0 +1,18 @@
+#![dialect(Rust)]
+
+//! The JSON form of OTLP over HTTP, by the OTLP specification 1.12.0 and the messages of
+//! opentelemetry-proto 1.9.0.
+
+use crate::attributes::Attributes;
+use crate::log_record::LogRecord;
+use crate::span::EndedSpan;
+
+/// The body of a POST to `/v1/traces`: the given spans of the program `resource` describes.
+pub fn otlp_traces(_resource: &Attributes, _spans: &[EndedSpan]) -> String {
+    String::new()
+}
+
+/// The body of a POST to `/v1/logs`: the given records of the program `resource` describes.
+pub fn otlp_logs(_resource: &Attributes, _records: &[LogRecord]) -> String {
+    String::new()
+}

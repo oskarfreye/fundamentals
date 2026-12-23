@@ -1,0 +1,20 @@
+#![dialect(Rust)]
+
+//! The JSON line form of a log record and of a span, for a log collector.
+
+use crate::log_record::LogRecord;
+use crate::span::EndedSpan;
+
+impl LogRecord {
+    /// The record as one line of JSON, with no line feed at its end.
+    pub fn to_json_line(&self) -> String {
+        String::new()
+    }
+}
+
+impl EndedSpan {
+    /// The span as one line of JSON, with no line feed at its end.
+    pub fn to_json_line(&self) -> String {
+        String::new()
+    }
+}

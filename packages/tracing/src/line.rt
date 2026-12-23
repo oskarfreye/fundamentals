@@ -1,0 +1,20 @@
+#![dialect(Rust)]
+
+//! The line form of a log record and of a span, for a terminal.
+
+use crate::log_record::LogRecord;
+use crate::span::EndedSpan;
+
+impl LogRecord {
+    /// The record as one line for a terminal, with no line feed at its end.
+    pub fn to_line(&self) -> String {
+        String::new()
+    }
+}
+
+impl EndedSpan {
+    /// The span as one line for a terminal, with no line feed at its end.
+    pub fn to_line(&self) -> String {
+        String::new()
+    }
+}
