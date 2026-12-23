@@ -12,6 +12,7 @@ mod checksum;
 mod cookie;
 mod datetime;
 mod der;
+mod ed25519;
 mod hex;
 mod hkdf;
 mod hmac;
@@ -46,6 +47,7 @@ fn main() {
     cookie::run();
     datetime::run();
     der::run();
+    ed25519::run();
     hex::run();
     hkdf::run();
     hmac::run();
