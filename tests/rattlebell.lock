@@ -213,6 +213,16 @@
         "rattlebell__datetime"
       ]
     },
+    "rattlebell__tls": {
+      "source": "path",
+      "path": "../packages/tls",
+      "dependencies": [
+        "rattlebell__datetime",
+        "rattlebell__tls_keys",
+        "rattlebell__x25519",
+        "rattlebell__x509"
+      ]
+    },
     "rattlebell__tls_keys": {
       "source": "path",
       "path": "../packages/tls_keys",

@@ -39,6 +39,7 @@ mod splits;
 mod tags;
 mod template;
 mod timezone;
+mod tls;
 mod tls_keys;
 mod tracing;
 mod url;
@@ -79,6 +80,7 @@ fn main() {
     sha2::run();
     template::run();
     timezone::run();
+    tls::run();
     tls_keys::run();
     tracing::run();
     url::run();

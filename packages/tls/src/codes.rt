@@ -1,0 +1,47 @@
+#![dialect(Rust)]
+
+/// An enum whose variants each stand for a number of the protocol, with that number and the name the RFC gives it
+/// in one row.
+macro_rules! codes {
+    (
+        $(#[$attribute:meta])*
+        $visibility:vis enum $name:ident: $number:ty {
+            $($(#[$variant_attribute:meta])* $variant:ident = $code:literal $text:literal,)*
+        }
+    ) => {
+        $(#[$attribute])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        $visibility enum $name {
+            $($(#[$variant_attribute])* $variant,)*
+        }
+
+        impl $name {
+            /// Every one of them, in the order of the rows.
+            pub(crate) const ALL: &'static [$name] = &[$($name::$variant,)*];
+
+            /// The number on the wire.
+            $visibility fn code(self) -> $number {
+                match self {
+                    $($name::$variant => $code,)*
+                }
+            }
+
+            /// What `code` stands for, or `None` for a number this package does not know.
+            $visibility fn from_code(code: $number) -> Option<$name> {
+                match code {
+                    $($code => Some($name::$variant),)*
+                    _ => None,
+                }
+            }
+
+            /// The name in the RFC.
+            $visibility fn name(self) -> &'static str {
+                match self {
+                    $($name::$variant => $text,)*
+                }
+            }
+        }
+    };
+}
+
+pub(crate) use codes;
