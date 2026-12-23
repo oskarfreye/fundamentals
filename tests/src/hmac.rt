@@ -88,10 +88,7 @@ pub fn run() {
     check_hash_function::<Sha512>(SHA512_ANSWERS, &SHA512_KEY_EDGES);
 
     assert_eq!(format!("{}", TagMismatch), "the tag does not match the message");
-    // TagMismatch has one value, so `lawful::holds_laws`, which needs a greater one, cannot take it
-    // (rule 4); the laws are checked on that value alone.
-    assert!(lawful::holds_equality_laws(&TagMismatch, &TagMismatch));
-    assert!(!lawful::is_less(&TagMismatch, &TagMismatch));
+    assert!(lawful::holds_laws_of_one_value(&TagMismatch));
 }
 
 /// Checks one hash function: the seven test cases of RFC 4231 with `rfc_answers`, the tags under
