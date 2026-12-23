@@ -4,7 +4,9 @@
 //! NULL (8.8.2), a SEQUENCE (8.9.3), the five prefixed types (8.14), and the OBJECT IDENTIFIER
 //! {2 999 3} (8.19.5). The certificate is one that OpenSSL 3.0 made, self-signed with Ed25519.
 
-use rattlebell__der::{BitString, DerError, DerErrorKind, Element, Limits, ObjectIdentifier, Reader, Tag, TagClass};
+use rattlebell__der::{
+    read_integer_pair, BitString, DerError, DerErrorKind, Element, Limits, ObjectIdentifier, Reader, Tag, TagClass,
+};
 use rattlebell__hex::encode;
 
 use crate::lawful;
@@ -34,8 +36,11 @@ pub fn run() {
     check_refused();
     check_typed_reads();
     check_constructed_reads();
+    check_octet_string_as_reader();
     check_failed_reads_stay();
     check_optional();
+    check_optional_field();
+    check_integer_pair();
     check_lengths();
     check_depth();
     check_object_identifiers();
@@ -287,6 +292,19 @@ fn check_constructed_reads() {
     assert_eq!(reader, reader_of(&bytes));
 }
 
+fn check_octet_string_as_reader() {
+    // A NULL, then a malformed BOOLEAN in an OCTET STRING in an OCTET STRING.
+    let bytes = from_hex("050004050403010101");
+    let mut input = reader_of(&bytes);
+    assert_eq!(input.read_null(), Ok(()));
+    let mut outer = input.read_octet_string_as_reader().unwrap();
+    assert_eq!(input.finish(), Ok(()));
+    let mut inner = outer.read_octet_string_as_reader().unwrap();
+    assert_eq!(outer.finish(), Ok(()));
+    assert_eq!(inner.read_boolean(), Err(fault(DerErrorKind::InvalidBoolean, 8)));
+    assert_eq!(inner.finish(), Err(fault(DerErrorKind::TrailingBytes, 6)));
+}
+
 /// Checks that a read that fails leaves the reader where it was, for each read.
 fn check_failed_reads_stay() {
     let bytes = from_hex("0500");
@@ -301,6 +319,7 @@ fn check_failed_reads_stay() {
     assert!(reader.read_object_identifier().is_err());
     assert!(reader.read_bit_string().is_err());
     assert!(reader.read_octet_string().is_err());
+    assert!(reader.read_octet_string_as_reader().is_err());
     let kind = DerErrorKind::UnexpectedTag { expected: Tag::BOOLEAN, found: Tag::NULL };
     assert_eq!(reader.read_boolean(), Err(fault(kind, 0)));
     assert_eq!(reader.finish(), Err(fault(DerErrorKind::TrailingBytes, 0)));
@@ -348,6 +367,80 @@ fn check_optional() {
     assert_eq!(reader_of(&bytes).peek_tag(), Err(fault(DerErrorKind::NonMinimalTag, 0)));
 }
 
+/// An error of a caller, which holds one of the package or a fault of its own.
+#[derive(Debug, PartialEq)]
+enum VersionError {
+    Der(DerError),
+    Unknown(u64),
+}
+
+impl From<DerError> for VersionError {
+    fn from(error: DerError) -> VersionError {
+        VersionError::Der(error)
+    }
+}
+
+/// The version in `reader`, of which the caller knows 5 alone.
+fn read_version(reader: &mut Reader<'_>) -> Result<u64, VersionError> {
+    let version = reader.read_small_integer()?;
+    if version == 5 { Ok(version) } else { Err(VersionError::Unknown(version)) }
+}
+
+fn check_optional_field() {
+    // A field [1] in constructed form, then the end.
+    let bytes = from_hex("a103020105");
+    let mut reader = reader_of(&bytes);
+    assert_eq!(reader.read_optional_field(0, Reader::read_small_integer), Ok(None));
+    assert_eq!(reader.read_optional_field(1, Reader::read_small_integer), Ok(Some(5)));
+    assert_eq!(reader.read_optional_field(1, Reader::read_small_integer), Ok(None));
+    assert_eq!(reader.finish(), Ok(()));
+    let bytes = from_hex("810105");
+    assert_eq!(reader_of(&bytes).read_optional_field(1, Reader::read_small_integer), Ok(None));
+
+    // A malformed tag, a malformed length, a cut element, a field with no level left for it, contents
+    // that `read` refuses, bytes that it leaves, and a fault of the caller.
+    let der = |kind, offset| VersionError::Der(fault(kind, offset));
+    let refused = [
+        ("1f0100", 1, der(DerErrorKind::NonMinimalTag, 0)),
+        ("a18100", 1, der(DerErrorKind::NonMinimalLength, 1)),
+        ("a1030201", 1, der(DerErrorKind::Truncated, 0)),
+        ("a103020105", 0, der(DerErrorKind::TooDeep, 0)),
+        ("a1030201ff", 1, der(DerErrorKind::NegativeInteger, 4)),
+        ("a1050201050500", 1, der(DerErrorKind::TrailingBytes, 5)),
+        ("a103020106", 1, VersionError::Unknown(6)),
+    ];
+    for (text, max_depth, error) in refused {
+        let bytes = from_hex(text);
+        let mut reader = Reader::new(&bytes, Limits::default().with_max_depth(max_depth));
+        let before = reader;
+        assert_eq!(reader.read_optional_field(1, read_version), Err(error), "{}", text);
+        assert_eq!(reader, before);
+    }
+}
+
+fn check_integer_pair() {
+    // The second number has the zero byte of a sign.
+    let bytes = from_hex("300702010502020080");
+    let (first, second) = read_integer_pair(&bytes).unwrap();
+    assert_eq!(encode(first), "05");
+    assert_eq!(encode(second), "80");
+
+    // One number, three numbers, a byte after the sequence, a negative number in each place, another
+    // type in the sequence, and another one around it.
+    let refused = [
+        ("3003020105", DerErrorKind::MissingElement, 5),
+        ("3009020105020106020107", DerErrorKind::TrailingBytes, 8),
+        ("300602010502010600", DerErrorKind::TrailingBytes, 8),
+        ("30060201ff020106", DerErrorKind::NegativeInteger, 4),
+        ("30060201050201ff", DerErrorKind::NegativeInteger, 7),
+        ("30050201050500", DerErrorKind::UnexpectedTag { expected: Tag::INTEGER, found: Tag::NULL }, 5),
+        ("3106020105020106", DerErrorKind::UnexpectedTag { expected: Tag::SEQUENCE, found: Tag::SET }, 0),
+    ];
+    for (text, kind, offset) in refused {
+        assert_eq!(read_integer_pair(&from_hex(text)), Err(fault(kind, offset)), "{}", text);
+    }
+}
+
 /// Checks OCTET STRINGs at the edges of the length forms, whole and with the last byte missing.
 fn check_lengths() {
     let headers = [
@@ -386,6 +479,16 @@ fn check_depth() {
     assert_eq!(outer.finish(), Ok(()));
     let mut outer = Reader::new(&bytes, Limits::default().with_max_depth(1)).read_constructed(application(1)).unwrap();
     assert_eq!(outer.read_constructed(application(2)), Err(fault(DerErrorKind::TooDeep, 2)));
+
+    // An OCTET STRING in an OCTET STRING, at the limit and one below it.
+    let bytes = from_hex("04020400");
+    let mut outer = Reader::new(&bytes, Limits::default().with_max_depth(2)).read_octet_string_as_reader().unwrap();
+    assert_eq!(outer.read_octet_string_as_reader().unwrap().finish(), Ok(()));
+    assert_eq!(outer.finish(), Ok(()));
+    let mut outer = Reader::new(&bytes, Limits::default().with_max_depth(1)).read_octet_string_as_reader().unwrap();
+    let before = outer;
+    assert_eq!(outer.read_octet_string_as_reader(), Err(fault(DerErrorKind::TooDeep, 2)));
+    assert_eq!(outer, before);
 
     // 50 SEQUENCEs in each other, against the default limit.
     let mut nested = Vec::new();
@@ -490,7 +593,9 @@ fn check_certificate() {
     let mut constraints = extensions.read_sequence().unwrap();
     assert_eq!(format!("{}", constraints.read_object_identifier().unwrap()), "2.5.29.19");
     assert_eq!(constraints.read_boolean(), Ok(true));
-    assert_eq!(encode(constraints.read_octet_string().unwrap()), "3000");
+    let mut value = constraints.read_octet_string_as_reader().unwrap();
+    assert_eq!(value.read_sequence().unwrap().finish(), Ok(()));
+    assert_eq!(value.finish(), Ok(()));
     assert_eq!(constraints.finish(), Ok(()));
 
     // The value of `critical` of the first extension, at offset 241.
