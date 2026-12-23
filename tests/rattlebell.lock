@@ -74,6 +74,7 @@
       "source": "path",
       "path": "../packages/mysql",
       "dependencies": [
+        "rattlebell__sha1",
         "rattlebell__sha2"
       ]
     },
