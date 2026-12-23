@@ -111,22 +111,18 @@ fn lawful_traits() {
     assert!(lawful::holds_laws(&shallow, &Limits::default().with_max_depth(1), &Limits::default()));
 
     let record = || Record::new().with("a", vec![Value::from(1i64), Value::Null]).with("b", "text");
-    assert!(lawful::is_same(&record(), &record()));
+    assert!(lawful::holds_equality_laws(&record(), &record()));
     assert!(!lawful::is_same(&record(), &Record::default()));
-    assert!(lawful::hashes_alike(&record(), &record()));
-    assert!(lawful::is_same(&Value::from(record()), &Value::from(record())));
+    assert!(lawful::holds_equality_laws(&Value::from(record()), &Value::from(record())));
     assert!(!lawful::is_same(&Value::from(1i64), &Value::from(Number::from_f64(1.0).unwrap())));
-    assert!(lawful::hashes_alike(&Value::from(record()), &Value::from(record())));
 
     let set = |text: &str| parse(&[("page", text), ("part", "{% if x[0].a == 1.5 %}{{ x }}{% endif %}")]).unwrap();
     let (one, again, other) = (set("a{{ x }}"), set("a{{ x }}"), set("a{{ y }}"));
-    assert!(lawful::is_same(&one, &again));
+    assert!(lawful::holds_equality_laws(&one, &again));
     assert!(!lawful::is_same(&one, &other));
-    assert!(lawful::hashes_alike(&one, &again));
     let page = one.get("page").unwrap();
-    assert!(lawful::is_same(&page, &again.get("page").unwrap()));
+    assert!(lawful::holds_equality_laws(&page, &again.get("page").unwrap()));
     assert!(!lawful::is_same(&page, &one.get("part").unwrap()));
     assert!(!lawful::is_same(&page, &other.get("page").unwrap()));
-    assert!(lawful::hashes_alike(&page, &again.get("page").unwrap()));
     assert!(format!("{:?}", page).contains("part"));
 }
