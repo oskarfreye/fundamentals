@@ -116,7 +116,8 @@ fn write_text(text: &str, seam: &mut Seam, meter: &mut Meter) -> Result<(), Rend
     let before = *seam;
     *seam = Seam::Closed;
     match before {
-        Seam::OpenReference if first.is_ascii_alphanumeric() || matches!(first, b'#' | b';') => {
+        // A `=` does not go on in a reference, but in an attribute it makes one with no `;` plain text.
+        Seam::OpenReference if first.is_ascii_alphanumeric() || matches!(first, b'#' | b';' | b'=') => {
             meter.write(&format!("&#{};", first))?;
             return write_escaped(&text[1..], &HTML_ESCAPES, meter);
         }

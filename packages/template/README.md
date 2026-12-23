@@ -81,14 +81,13 @@ braces.
 | `{% fill name %} … {% endfill %}` | In the content of a component, what goes to that slot; the rest of the content goes to `default`. It sees the names of the caller. |
 
 - An expression is a name, a field `a.b`, an index `a[0]`, `a["key"]`, or `a[b]`, a literal (`"text"` with the escapes
-  of JSON, a number, `true`, `false`, `null`), `==` `!=` `<` `<=` `>` `>=`, `not`, `and`, `or`, and parentheses. `a ?? b`
-  is `b` where `a` is missing or null; it binds closer than a comparison.
+  of JSON, a number, `true`, `false`, `null`), `==` `!=` `<` `<=` `>` `>=`, `not`, `and`, `or`, and parentheses.
+  `a ?? b` is `b` where `a` is missing or null; it binds closer than a comparison.
 - A name, a field, or an index that is missing is an error. Null writes nothing and has no items. An index of a list is
   an integer, so `1.0` is none.
 - False are null, `false`, `0`, and an empty text, HTML, list, or record; `and`, `or`, and `not` answer a boolean.
 - `==` takes null on either side, or two booleans, two numbers, or two texts; `<` and the like take two numbers. Another
-  pair is an error. Numbers compare by value, so `1 == 1.0`; an integer and a float compare as floats, which lose digits
-  beyond 2^53.
+  pair is an error. Numbers compare by value and exactly, so `1 == 1.0`.
 
 There are no filters, no arithmetic, no calls, no assignments, no control of whitespace, and no way to write the content
 a block replaces.
@@ -103,23 +102,30 @@ a block replaces.
 | `<script type="application/json">`, also `text/json` and any type that ends in `+json` | The whole value as JSON, with `<`, `>`, `&`, U+2028, and U+2029 as escapes. |
 
 URL attributes are `action`, `background`, `cite`, `codebase`, `data`, `formaction`, `href`, `longdesc`, `manifest`,
-`poster`, `profile`, `src`, `usemap`, and `xlink:href`.
+`poster`, `profile`, `src`, and `xlink:href`.
 
 Refused when the set is parsed, each with its `UnsafePlace`: a value in the name of a tag or an attribute, elsewhere in
 a tag, in an unquoted attribute, in an attribute whose name starts with `on`, in `style` or `srcdoc`, in the `type` of
-a `script`, in JavaScript, in `style`, `xmp`, `iframe`, `noembed`, or `noframes`, in a comment or a declaration, inside a
-string of JSON, and in a URL of another static scheme. To hand values to JavaScript, write them as JSON into a
+a `script`, in JavaScript, in `style`, `xmp`, `iframe`, `noembed`, or `noframes`, in a comment or a declaration, inside
+a string of JSON, and in a URL of another static scheme. To hand values to JavaScript, write them as JSON into a
 `<script type="application/json">` and read its text there.
 
 - A colon in the first segment of a URL needs one of the four schemes before it. So a file `report 12:30.pdf` is written
   as `./report 12:30.pdf` or after a static `/`, as RFC 3986, section 4.2, asks, although a browser would take it.
+- No value chooses a scheme together with the template: a static colon after a value in the first segment is refused, so
+  `{{ host }}:8080/` is written as `//{{ host }}:8080/`. The parts of an `if` can, each with a safe one:
+  `http{% if a %}s{% endif %}://example.com/{{ b }}` is fine.
 - The parts of an `if` end in one place of the HTML, and a loop where it starts.
   `<option {% if a %}selected{% endif %}>` is fine.
+- A value stays apart from the text before it. Right after a static `&`, or the start of a character reference, a first
+  character that could go on in it is written as a decimal reference, so `Q&{{ a }}` with `region` shows `Q&region`. A
+  browser drops one line feed after `<textarea>`, `<pre>`, and `<listing>`, so a value that starts with one there gets
+  another before it. An `Html` stays as it is.
 - `include` and `component` stand between elements, `block` and `slot` there or in `title` and `textarea`. Each template
   and each piece closes the tags, comments, and `script`, `style`, `title`, and `textarea` elements it opens; other
   elements may stay open.
-- `title` and `textarea` hold text alone, and so does what fills a block or a slot there: write a `<` as `&lt;`. An
-  `Html` is an error there, as in an attribute and in JSON.
+- `title` and `textarea` hold text alone, and so does what fills a block or a slot there: a tag or a comment is refused,
+  a `<` that opens none, as in `a < b`, is text. An `Html` is an error there, as in an attribute and in JSON.
 - A `<!--` in a `script` is refused, since a browser then reads past the next `</script>`.
 
 What the escaping does not cover:
@@ -131,6 +137,8 @@ What the escaping does not cover:
   `x-on:click` or `hx-get`, are ordinary attributes here.
 - An inline SVG or MathML is read as HTML: a `script` or a `style` in it that holds a `<` before a letter is read
   otherwise by a browser, and so is a `<![CDATA[`; the values of `animate` and `set` are ordinary attributes.
+- After a `plaintext`, a browser reads neither a tag nor a character reference, so a value there is safe but shows its
+  references.
 - A `noscript` is read as a browser without scripting reads it. One with scripting ends it at the first `</noscript`,
   also inside an attribute or a comment, so write none there.
 - The page must be sent as UTF-8, with its charset named.
@@ -145,13 +153,14 @@ What the escaping does not cover:
   loops that write nothing.
 - The set itself has no limit on its size: its parse takes time and memory in proportion to the texts.
 - A drop, a clone, a comparison, a hash, and `Debug` of a `Value` recurse once per level of its nesting, so bound the
-  nesting of a value that you build from hostile input.
+  nesting of a value that you build from hostile input. Those of `Templates` recurse too, no deeper than `max_depth`
+  lets a template nest.
 
 ## Lawful traits
 
 `Html`, `Limits`, `ValueKind`, `Position`, and the errors with their kinds derive the lawful `Eq`, `Ord`, and `Hash`.
-`Value` and `Record` derive `Eq` and `Hash` but no `Ord`, because `Number` has none. `Templates` and `Template` derive
-none, since nothing compares a parsed set.
+`Value`, `Record`, `Templates`, and `Template` derive `Eq` and `Hash` but no `Ord`, because `Number` has none. Two sets
+are equal when they hold the same texts under the same names, in the same order and under the same limits.
 
 ## License
 

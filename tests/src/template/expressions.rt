@@ -293,6 +293,7 @@ fn render_faults() {
     assert_eq!(fault_of("one[0]"), (NoFields { found: ValueKind::Number }, 7));
     assert_eq!(fault_of("items[\"a\"]"), (InvalidIndex { found: ValueKind::Text }, 9));
     assert_eq!(fault_of("items[0.5]"), (InvalidIndex { found: ValueKind::Number }, 9));
+    assert_eq!(fault_of("items[1.0]"), (InvalidIndex { found: ValueKind::Number }, 9));
     assert_eq!(fault_of("user[0]"), (InvalidIndex { found: ValueKind::Number }, 8));
     assert_eq!(fault_of("1 == \"1\""), (NotComparable { left: ValueKind::Number, right: ValueKind::Text }, 6));
     assert_eq!(fault_of("items == items"), (NotComparable { left: ValueKind::List, right: ValueKind::List }, 10));

@@ -227,7 +227,8 @@ pub enum UnsafePlace {
     /// A string of the JSON of a `script`: a value stands there as a whole, with its quotes.
     JsonString,
     /// A URL whose text before the value has another scheme than `http`, `https`, `mailto`, and `tel`, or
-    /// hides its scheme in a character reference.
+    /// hides its scheme in a character reference. Also a colon after a value, which would let the value
+    /// choose the scheme; it stands at the colon.
     UrlScheme,
 }
 

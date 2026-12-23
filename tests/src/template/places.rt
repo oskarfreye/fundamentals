@@ -3,7 +3,7 @@
 
 use rattlebell__template::{Html, ParseErrorKind, Record, RenderErrorKind, UnsafePlace, Value, ValueKind};
 
-use super::{failure, refused, refused_set, rendered, shown};
+use super::{failure, refused, refused_page, rendered, shown};
 
 const HOSTILE: &str = "\"><script>alert('1')</script>&";
 const HOSTILE_ESCAPED: &str = "&quot;&gt;&lt;script&gt;alert(&#39;1&#39;)&lt;/script&gt;&amp;";
@@ -463,12 +463,10 @@ fn plain_pieces() {
         "{% slot %}{% endslot %}",
     ] {
         let text = format!("{{% extends \"layout\" %}}{{% block title %}}{}{{% endblock %}}", title);
-        let (kind, template, _, column) = refused_set(&[("page", &text), layout]);
-        assert_eq!((kind, column), (ParseErrorKind::MarkupInText, 23), "{}", title);
-        assert_eq!(template, "page");
+        assert_eq!(refused_page(&text, layout), (ParseErrorKind::MarkupInText, 23), "{}", title);
     }
-    let page = ("page", "{% extends \"layout\" %}{% block title %}<a href={{ x }}>{% endblock %}");
-    assert_eq!(refused_set(&[page, layout]).0, ParseErrorKind::UnsafePlace(UnsafePlace::UnquotedAttribute));
+    let unquoted = "{% extends \"layout\" %}{% block title %}<a href={{ x }}>{% endblock %}";
+    assert_eq!(refused_page(unquoted, layout), (ParseErrorKind::UnsafePlace(UnsafePlace::UnquotedAttribute), 48));
     let page = ("page", "{% extends \"layout\" %}{% block title %}{{ html }}{% endblock %}");
     let not_writable = RenderErrorKind::NotWritable { found: ValueKind::Html };
     assert_eq!(failure(&[page, layout], &values), (not_writable.clone(), String::from("page"), 1, 43));
@@ -478,8 +476,8 @@ fn plain_pieces() {
     assert_eq!(rendered(&[page, field], &values), "<textarea>&lt;</textarea><b>");
     let page = ("page", "{% component \"field\" %}{{ html }}{% endcomponent %}");
     assert_eq!(failure(&[page, field], &values).0, not_writable);
-    let page = ("page", "{% component \"field\" %}<b>{% endcomponent %}");
-    assert_eq!(refused_set(&[page, field]).0, ParseErrorKind::MarkupInText);
+    let markup = "{% component \"field\" %}<b>{% endcomponent %}";
+    assert_eq!(refused_page(markup, field), (ParseErrorKind::MarkupInText, 1));
 
     let twice = ("twice", "{% slot %}{% endslot %}<title>{% slot %}{% endslot %}</title>");
     let page = ("page", "{% component \"twice\" %}{{ html }}{% endcomponent %}");
@@ -498,6 +496,7 @@ fn open_references() {
         ("&#x{{ x }}", "3c;", "&#x&#51;c;"),
         ("&{{ x }}", "#60;", "&&#35;60;"),
         ("&lt{{ x }}", ";", "&lt&#59;"),
+        ("<p title=\"&lt{{ x }}\">", "=", "<p title=\"&lt&#61;\">"),
         ("&{# a #}l{{ x }}", "t", "&l&#116;"),
         ("&{{ x }}{{ x }}", "lt", "&&#108;tlt"),
         ("&{{ \"\" }}{{ x }}", "lt", "&&#108;t"),
