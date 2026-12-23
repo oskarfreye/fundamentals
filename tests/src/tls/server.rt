@@ -5,13 +5,13 @@
 //! fixed and stored with its point, which would give a real key away; this one is public test data.
 
 use rattlebell__base64::decode;
-use rattlebell__hex::decode as decode_hex;
 use rattlebell__modular::Modulus;
 use rattlebell__sha2::{Digest, Sha256, Sha512};
 use rattlebell__tls_keys::{CipherSuite, HandshakeKeys, MasterSecret, TrafficKeys, Transcript, TAG_LEN};
 use rattlebell__x25519::{PrivateKey, PublicKey};
 
 use super::certificates;
+use crate::vectors::{from_hex, to_array};
 
 pub const CHANGE_CIPHER_SPEC: u8 = 20;
 pub const ALERT: u8 = 21;
@@ -176,7 +176,7 @@ impl Server {
         let private_key = PrivateKey::from_bytes([9; 32]);
         // The one share of the client: the length of the list, the group, and the length of the key stand before it.
         assert_eq!(client_shares[..6], [0, 36, 0, 0x1d, 0, 32]);
-        let client_key = PublicKey::from_bytes(client_shares[6..].try_into().unwrap());
+        let client_key = PublicKey::from_bytes(to_array(&client_shares[6..]));
         let mut hello = self.hello(session_id);
         let share = [vec![0, 0x1d], vector(2, private_key.public_key().as_bytes())].concat();
         hello.extensions = Some(vec![(KEY_SHARE, share), (SUPPORTED_VERSIONS, vec![3, 4])]);
@@ -185,7 +185,7 @@ impl Server {
         let first: Vec<u8> = self.transcribe(SERVER_HELLO, hello.encode()).concat();
         let mut output = [plain(HANDSHAKE, &first), plain(CHANGE_CIPHER_SPEC, &[1])].concat();
         let secret = private_key.agree(&client_key).ok().unwrap();
-        let keys = HandshakeKeys::new(self.script.suite, secret.as_bytes(), &self.transcript.hash());
+        let keys = HandshakeKeys::new(secret.as_bytes(), &self.transcript.hash());
         self.sending = Some(keys.server);
         self.receiving = Some(keys.client);
 
@@ -318,14 +318,13 @@ pub fn certificate_verify(scheme: u16, signature: &[u8]) -> Vec<u8> {
 /// The Ed25519 signature of the server in the context `context`, RFC 8446, 4.4.3, and RFC 8032, 5.1.6.
 pub fn sign(context: &str, transcript_hash: &[u8]) -> Vec<u8> {
     let content = [&[b' '; 64], context.as_bytes(), &[0], transcript_hash].concat();
-    let number = |text: &str| decode_hex(text).unwrap();
-    let point = number(certificates::NONCE_POINT);
-    let mut challenge = Sha512::digest(&[&point, &number(certificates::PUBLIC_KEY), &content[..]].concat()).to_vec();
+    let point = from_hex(certificates::NONCE_POINT);
+    let mut challenge = Sha512::digest(&[&point, &from_hex(certificates::PUBLIC_KEY), &content[..]].concat()).to_vec();
     challenge.reverse();
 
-    let order = Modulus::<Order, 4>::from_be_bytes(&number(ORDER)).unwrap();
-    let product = order.multiply(&order.reduce(&challenge), &order.reduce(&number(certificates::SIGNING_SCALAR)));
-    let mut scalar = order.to_be_bytes(&order.add(&product, &order.reduce(&number(certificates::NONCE))));
+    let order = Modulus::<Order, 4>::from_be_bytes(&from_hex(ORDER)).unwrap();
+    let product = order.multiply(&order.reduce(&challenge), &order.reduce(&from_hex(certificates::SIGNING_SCALAR)));
+    let mut scalar = order.to_be_bytes(&order.add(&product, &order.reduce(&from_hex(certificates::NONCE))));
     scalar.reverse();
     [point, scalar].concat()
 }

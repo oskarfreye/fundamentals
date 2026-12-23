@@ -161,7 +161,7 @@ impl AwaitsServerHello {
         };
         transcript.add(message.encoding());
         let secret = self.private_key.agree(&answer.key_share).map_err(|_| TlsError::InvalidKeyShare)?;
-        let keys = HandshakeKeys::new(suite, secret.as_bytes(), &transcript.hash());
+        let keys = HandshakeKeys::new(secret.as_bytes(), &transcript.hash());
         let max_records = suite.max_records().min(self.expectations.config.limits().max_records_per_key());
         // The own keys come first, so that an alert about the other ones is protected.
         outbound.replace_keys(keys.client, max_records);
