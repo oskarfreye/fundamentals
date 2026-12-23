@@ -2,11 +2,9 @@
 
 use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rattlebell__datetime::DateTime;
-
-const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
 /// An instant as OTLP holds it: whole nanoseconds since the Unix epoch, from 1970 to
 /// 2554-07-21T23:34:33.709551615Z. The caller reads the clock.
@@ -28,12 +26,7 @@ impl Timestamp {
     /// The instant of a `SystemTime` the caller read, such as from `SystemTime::now()`.
     pub fn from_system_time(time: SystemTime) -> Result<Timestamp, TimestampOutOfRange> {
         let since_epoch = time.duration_since(UNIX_EPOCH).map_err(|_| TimestampOutOfRange)?;
-        since_epoch
-            .as_secs()
-            .checked_mul(NANOS_PER_SECOND)
-            .and_then(|nanos| nanos.checked_add(since_epoch.subsec_nanos() as u64))
-            .map(Timestamp::from_unix_nanos)
-            .ok_or(TimestampOutOfRange)
+        u64::try_from(since_epoch.as_nanos()).map(Timestamp::from_unix_nanos).map_err(|_| TimestampOutOfRange)
     }
 
     /// The nanoseconds since the epoch.
@@ -45,11 +38,11 @@ impl Timestamp {
 /// Writes RFC 3339 in UTC, such as `2025-12-23T03:40:08.16Z`.
 impl fmt::Display for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let seconds = (self.unix_nanos / NANOS_PER_SECOND) as i64;
-        let nanosecond = (self.unix_nanos % NANOS_PER_SECOND) as u32;
+        let since_epoch = Duration::from_nanos(self.unix_nanos);
         // The range of a `u64` of nanoseconds ends in 2554, so `DateTime`, which ends in 9999, takes
         // every one.
-        let time = DateTime::from_unix(seconds, nanosecond).map_err(|_| fmt::Error)?;
+        let time = DateTime::from_unix(since_epoch.as_secs() as i64, since_epoch.subsec_nanos())
+            .map_err(|_| fmt::Error)?;
         write!(f, "{}", time)
     }
 }

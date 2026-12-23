@@ -56,14 +56,8 @@ pub enum TraceparentError {
 
 impl SpanContext {
     /// The context of a span of this program, with an empty `tracestate`.
-    pub fn new(trace_id: TraceId, span_id: SpanId, sampled: bool) -> SpanContext {
-        SpanContext {
-            trace_id,
-            span_id,
-            is_sampled: sampled,
-            is_remote: false,
-            state: TraceState::default(),
-        }
+    pub fn new(trace_id: TraceId, span_id: SpanId, is_sampled: bool) -> SpanContext {
+        SpanContext { trace_id, span_id, is_sampled, is_remote: false, state: TraceState::default() }
     }
 
     /// The context of a span of another program, from its header `traceparent`, with an empty
@@ -138,11 +132,11 @@ impl SpanContext {
         &self.state
     }
 
-    /// This context with the decision to sample replaced by `sampled`, such as to decide anew for a
+    /// This context with the decision to sample replaced by `is_sampled`, such as to decide anew for a
     /// caller whose flag is not to be trusted.
-    pub fn with_sampled(self, sampled: bool) -> SpanContext {
+    pub fn with_sampled(self, is_sampled: bool) -> SpanContext {
         let mut context = self;
-        context.is_sampled = sampled;
+        context.is_sampled = is_sampled;
         context
     }
 
@@ -173,7 +167,7 @@ impl fmt::Display for TraceparentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TraceparentError::Length { length } => {
-                write!(f, "a traceparent of {} bytes in place of 55", length)
+                write!(f, "a traceparent of {} bytes in place of {}", length, TRACEPARENT_LENGTH)
             }
             TraceparentError::UnexpectedByte { index, byte } => {
                 write!(f, "byte 0x{:02x} at index {} does not fit a traceparent", byte, index)

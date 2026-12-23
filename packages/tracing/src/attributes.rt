@@ -3,6 +3,7 @@
 use std::lang::rust::native::{Eq, Hash, PartialEq};
 
 use crate::limits::Limits;
+use crate::list::find_entry;
 use crate::value::Value;
 
 /// Values under unique keys, in the order of insertion: the attributes of a span, an event, a link, a
@@ -36,7 +37,7 @@ impl Attributes {
 
     /// The value of the attribute `key`, or `None` if no attribute has it.
     pub fn get(&self, key: &str) -> Option<&Value> {
-        self.position(key).map(|index| &self.entries[index].1)
+        find_entry(&self.entries, key).map(|index| &self.entries[index].1)
     }
 
     /// The number of attributes.
@@ -87,15 +88,11 @@ impl Attributes {
     /// The one way an attribute enters: replaces the value of a present key, adds a new one while there
     /// are fewer than `max_items`, and drops and counts any other.
     fn place(&mut self, key: String, value: Value, max_items: usize) {
-        match self.position(&key) {
+        match find_entry(&self.entries, &key) {
             Some(index) => self.entries[index].1 = value,
             None if !key.is_empty() && self.entries.len() < max_items => self.entries.push((key, value)),
             None => self.dropped = self.dropped.saturating_add(1),
         }
-    }
-
-    fn position(&self, key: &str) -> Option<usize> {
-        self.entries.iter().position(|(present, _)| present.as_str() == key)
     }
 }
 

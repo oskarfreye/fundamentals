@@ -43,12 +43,9 @@ impl Sampler {
 
     /// Whether to record the trace of `trace_id`.
     pub fn samples(&self, trace_id: &TraceId) -> bool {
-        let randomness = trace_id
-            .to_bytes()
-            .iter()
-            .skip(9)
-            .fold(0u64, |randomness, &byte| randomness << 8 | u64::from(byte));
-        randomness >= self.threshold
+        // The remainder keeps the last 7 bytes.
+        let randomness = u128::from_be_bytes(trace_id.to_bytes()) % u128::from(RANDOMNESS_RANGE);
+        randomness >= u128::from(self.threshold)
     }
 }
 

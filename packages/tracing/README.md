@@ -154,7 +154,8 @@ fault that has one place. Every error has a `Display`.
   marks that reorder text never reach either line as they are. The terminal line writes `\n` or `\u{1b}`, the JSON line
   the escapes of JSON.
 - **No text passes for another part.** A text that holds a mark of the grammar, such as `=`, `{`, or `"`, stands in
-  quotes. So `[redacted]` without quotes is a secret, and `"[redacted]"` is text.
+  quotes. So as the value of an attribute, `[redacted]` without quotes is a secret, and `"[redacted]"` is text. In a
+  message or a name the word proves nothing, since anyone can write it there.
 - The terminal line does not tell the type of a value: the text `5` and the number 5 read alike. The JSON line does.
 - In the JSON line the attributes stand in an object of their own, so no key of theirs replaces a field.
 - The terminal line gives the number of the events and the links of a span; the JSON line gives them whole.
@@ -190,7 +191,7 @@ redact that. The value is not erased from memory at its end.
 `Value`, `Double`, `Attributes`, `Event`, `Link`, `Span`, `EndedSpan`, and `LogRecord` derive the lawful `Eq` and `Hash`,
 and no `Ord`: they can hold a float by its bits, whose order is no order of numbers. So two values are equal when their
 bits are: a `NaN` equals itself, and `0.0` and `-0.0` differ. Two `Attributes` are equal when they hold the same entries in
-the same order. `Secret` has no comparison, no `Hash`, and no `Debug`, since each could tell something of the value; a type
+the same order and dropped as many. `Secret` has no comparison, no `Hash`, and no `Debug`, since each could tell something of the value; a type
 that holds one cannot derive them. `Entries` has none of these. Every other type derives the lawful `Eq`, `Ord`, and
 `Hash`.
 

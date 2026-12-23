@@ -3,7 +3,7 @@
 use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
-use crate::list::members;
+use crate::list::{find_entry, members};
 
 /// The most members the standard allows in a list.
 const MAX_MEMBERS: usize = 32;
@@ -77,7 +77,7 @@ impl TraceState {
             }
             let (key, value) = member.split_once('=').ok_or(TraceStateError::Key { index })?;
             check_entry(key, index, value, index + key.len() + 1)?;
-            if state.position(key).is_some() {
+            if state.get(key).is_some() {
                 return Err(TraceStateError::RepeatedKey { index });
             }
             state.entries.push((String::from(key), String::from(value)));
@@ -87,7 +87,7 @@ impl TraceState {
 
     /// The value of the entry `key`, or `None` if no entry has it.
     pub fn get(&self, key: &str) -> Option<&str> {
-        self.position(key).map(|index| self.entries[index].1.as_str())
+        find_entry(&self.entries, key).map(|index| self.entries[index].1.as_str())
     }
 
     /// Sets the entry `key` to `value` and moves it to the front, where the standard wants the system that
@@ -103,7 +103,7 @@ impl TraceState {
     /// Removes the entry `key` and answers its value, or `None` if no entry has it. Leave the entries of
     /// other systems, which need them to follow the trace.
     pub fn remove(&mut self, key: &str) -> Option<String> {
-        self.position(key).map(|index| self.entries.remove(index).1)
+        find_entry(&self.entries, key).map(|index| self.entries.remove(index).1)
     }
 
     /// The number of entries, at most 32.
@@ -114,10 +114,6 @@ impl TraceState {
     /// Whether the state has no entries. Send no header then.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
-    }
-
-    fn position(&self, key: &str) -> Option<usize> {
-        self.entries.iter().position(|(present, _)| present.as_str() == key)
     }
 }
 
@@ -178,7 +174,9 @@ impl fmt::Display for TraceStateError {
             TraceStateError::TooLong { length } => {
                 write!(f, "a tracestate of {} bytes is longer than the limit", length)
             }
-            TraceStateError::TooManyMembers => write!(f, "a tracestate of more than 32 members"),
+            TraceStateError::TooManyMembers => {
+                write!(f, "a tracestate of more than {} members", MAX_MEMBERS)
+            }
             TraceStateError::Key { index } => write!(f, "no key of a tracestate at index {}", index),
             TraceStateError::Value { index } => write!(f, "no value of a tracestate at index {}", index),
             TraceStateError::RepeatedKey { index } => {

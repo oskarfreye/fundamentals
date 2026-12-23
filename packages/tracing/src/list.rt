@@ -16,3 +16,8 @@ pub(crate) fn members<'a>(text: &'a str, blanks: &[char], max: usize) -> Option<
     }
     Some(members)
 }
+
+/// The index of the entry `key`, or `None` if no entry has it.
+pub(crate) fn find_entry<V>(entries: &[(String, V)], key: &str) -> Option<usize> {
+    entries.iter().position(|(present, _)| present.as_str() == key)
+}

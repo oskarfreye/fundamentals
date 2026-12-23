@@ -4,21 +4,21 @@ use std::fmt;
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
 /// How severe a log record is, one level for each range of severity of OpenTelemetry. The order runs
-/// from the least severe to the most.
+/// from the least severe to the most. The number of each is the first one of its range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Level {
     /// A fine-grained step, of use only while someone looks for a fault.
-    Trace,
+    Trace = 1,
     /// A step of use while someone looks for a fault.
-    Debug,
+    Debug = 5,
     /// Something happened, as it should.
-    Info,
+    Info = 9,
     /// No fault, but likely more important than `Info`.
-    Warn,
+    Warn = 13,
     /// Something went wrong.
-    Error,
+    Error = 17,
     /// The program or the system cannot go on.
-    Fatal,
+    Fatal = 21,
 }
 
 impl Level {
@@ -37,14 +37,7 @@ impl Level {
     /// The severity number of OpenTelemetry, the first one of the range of the level: 1, 5, 9, 13, 17,
     /// or 21.
     pub fn severity_number(&self) -> u8 {
-        match self {
-            Level::Trace => 1,
-            Level::Debug => 5,
-            Level::Info => 9,
-            Level::Warn => 13,
-            Level::Error => 17,
-            Level::Fatal => 21,
-        }
+        *self as u8
     }
 
     /// The level of a `name` in any case, or `None` for any other text.
