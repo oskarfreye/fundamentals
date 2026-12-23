@@ -8,7 +8,7 @@
   "dependencies": {
     "rattlebell__der": {
       "path": "../der",
-      "version": "^0.1.0"
+      "version": "^0.1.1"
     },
     "rattlebell__modular": {
       "path": "../modular",
