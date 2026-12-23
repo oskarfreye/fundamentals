@@ -104,7 +104,7 @@ impl SpanContext {
     /// The header `traceparent` for a request this span makes, in version 00. Every flag but the sampled
     /// one is zero, as the standard demands. Send `state` as `tracestate` beside it unless it is empty.
     pub fn traceparent(&self) -> String {
-        format!("00-{}-{}-{:02x}", self.trace_id, self.span_id, self.trace_flags())
+        format!("00-{}-{}-{}", self.trace_id, self.span_id, self.trace_flags_text())
     }
 
     /// The id of the trace.
@@ -147,13 +147,18 @@ impl SpanContext {
         context
     }
 
-    /// The trace flags of W3C Trace Context, level 1, as every form holds them.
+    /// The trace flags of W3C Trace Context, level 1, as the number OTLP writes.
     pub(crate) fn trace_flags(&self) -> u8 {
         if self.is_sampled {
             SAMPLED
         } else {
             0
         }
+    }
+
+    /// The trace flags as the two lower-case hexadecimal digits a `traceparent` and the JSON line write.
+    pub(crate) fn trace_flags_text(&self) -> String {
+        format!("{:02x}", self.trace_flags())
     }
 }
 

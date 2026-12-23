@@ -90,16 +90,14 @@ fn push_ids(line: &mut String, context: &SpanContext) {
 }
 
 fn push_status(line: &mut String, status: &Status) {
-    if *status == Status::Unset {
+    let Some(name) = status.name() else {
         return;
-    }
-    push_field(line, "status", status.name());
-    if let Status::Error(description) = status {
-        if !description.is_empty() {
-            line.push('(');
-            push_quoted(line, description);
-            line.push(')');
-        }
+    };
+    push_field(line, "status", name);
+    if !status.description().is_empty() {
+        line.push('(');
+        push_quoted(line, status.description());
+        line.push(')');
     }
 }
 
@@ -171,14 +169,10 @@ fn is_bare_message(text: &str) -> bool {
 fn push_quoted(line: &mut String, text: &str) {
     line.push('"');
     for character in text.chars() {
-        match character {
-            '"' => line.push_str("\\\""),
-            '\\' => line.push_str("\\\\"),
-            '\n' => line.push_str("\\n"),
-            '\r' => line.push_str("\\r"),
-            '\t' => line.push_str("\\t"),
-            _ if is_unsafe(character) => line.push_str(&format!("\\u{{{:x}}}", character as u32)),
-            _ => line.push(character),
+        if matches!(character, '"' | '\\') || is_unsafe(character) {
+            line.extend(character.escape_default());
+        } else {
+            line.push(character);
         }
     }
     line.push('"');

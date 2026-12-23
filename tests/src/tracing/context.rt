@@ -4,10 +4,10 @@
 //! "ProbabilitySampler" of the OpenTelemetry specification.
 
 use rattlebell__tracing::{
-    InvalidRatio, Sampler, SpanContext, SpanId, TraceId, TraceState, TraceStateError, TraceparentError,
+    InvalidRatio, Sampler, SpanContext, TraceId, TraceState, TraceStateError, TraceparentError,
 };
 
-use super::{context, span_id, trace_id};
+use super::{context, span_id, span_id_of, trace_id};
 use crate::lawful;
 
 /// The `traceparent` of the conformance suite.
@@ -51,7 +51,7 @@ fn contexts() {
 
 /// "Examples of HTTP traceparent Headers".
 fn traceparent_examples() {
-    let parent_id = SpanId::from_bytes(0x00f067aa0ba902b7u64.to_be_bytes()).unwrap();
+    let parent_id = span_id_of(0x00f067aa0ba902b7);
     let examples = [
         ("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", true),
         ("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00", false),
@@ -531,7 +531,6 @@ fn lawful_traits() {
         &TraceStateError::Key { index: 2 }
     ));
     assert!(lawful::holds_laws(&Sampler::ALWAYS, &Sampler::from_ratio(1.0).unwrap(), &Sampler::NEVER));
-    assert!(lawful::is_same(&InvalidRatio, &InvalidRatio));
+    assert!(lawful::holds_equality_laws(&InvalidRatio, &InvalidRatio));
     assert!(!lawful::is_less(&InvalidRatio, &InvalidRatio));
-    assert!(lawful::hashes_alike(&InvalidRatio, &InvalidRatio));
 }

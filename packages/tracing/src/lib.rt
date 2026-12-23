@@ -11,6 +11,7 @@
 //! there is no ambient current span. No input panics, and no function does IO.
 
 mod attributes;
+mod bounded_list;
 mod escape;
 mod filter;
 mod id;

@@ -6,26 +6,28 @@ use rattlebell__json::Value as Json;
 
 use crate::attributes::Attributes;
 use crate::escape::is_unsafe;
-use crate::json_parts::{bytes, double, list, nonempty, nonzero, object, redacted, text};
+use crate::json_parts::{
+    build_json_object, build_nonempty_json_array, build_redacted_json, bytes_to_json, double_to_json,
+    nonempty_text_to_json, nonzero_to_json, text_to_json,
+};
 use crate::log_record::LogRecord;
-use crate::span::{EndedSpan, Event, Link, Status};
-use crate::span_context::SpanContext;
+use crate::span::{EndedSpan, Event, Link};
 use crate::value::Value;
 
 impl LogRecord {
     /// The record as one line of JSON, with no line feed at its end.
     pub fn to_json_line(&self) -> String {
         let context = self.context.as_ref();
-        line(object([
-            ("time", Some(text(self.time))),
-            ("level", Some(text(self.level))),
-            ("target", Some(text(&self.target))),
-            ("message", Some(text(&self.message))),
-            ("attributes", attributes_object(&self.attributes)),
-            ("dropped_attributes", nonzero(self.attributes.dropped())),
-            ("trace_id", context.map(|context| text(context.trace_id()))),
-            ("span_id", context.map(|context| text(context.span_id()))),
-            ("trace_flags", context.map(trace_flags)),
+        json_to_line(build_json_object([
+            ("time", Some(text_to_json(self.time))),
+            ("level", Some(text_to_json(self.level))),
+            ("target", Some(text_to_json(&self.target))),
+            ("message", Some(text_to_json(&self.message))),
+            ("attributes", nonempty_attributes_to_json(&self.attributes)),
+            ("dropped_attributes", nonzero_to_json(self.attributes.dropped())),
+            ("trace_id", context.map(|context| text_to_json(context.trace_id()))),
+            ("span_id", context.map(|context| text_to_json(context.span_id()))),
+            ("trace_flags", context.map(|context| text_to_json(context.trace_flags_text()))),
         ]))
     }
 }
@@ -34,88 +36,76 @@ impl EndedSpan {
     /// The span as one line of JSON, with no line feed at its end.
     pub fn to_json_line(&self) -> String {
         let span = self.span();
-        let (status, status_message) = match span.status() {
-            Status::Unset => (None, None),
-            Status::Ok => (Some(text(span.status().name())), None),
-            Status::Error(description) => (Some(text(span.status().name())), nonempty(description)),
-        };
-        line(object([
-            ("time", Some(text(span.start()))),
-            ("end", Some(text(self.end()))),
-            ("target", Some(text(span.target()))),
-            ("span", Some(text(span.name()))),
-            ("kind", Some(text(span.kind().name()))),
-            ("status", status),
-            ("status_message", status_message),
-            ("attributes", attributes_object(span.attributes())),
-            ("dropped_attributes", nonzero(span.attributes().dropped())),
-            ("events", list(span.events().iter().map(event_object))),
-            ("dropped_events", nonzero(span.dropped_events())),
-            ("links", list(span.links().iter().map(link_object))),
-            ("dropped_links", nonzero(span.dropped_links())),
-            ("trace_id", Some(text(span.context().trace_id()))),
-            ("span_id", Some(text(span.context().span_id()))),
-            ("trace_flags", Some(trace_flags(span.context()))),
-            ("parent_span_id", span.parent().map(|parent| text(parent.span_id()))),
+        json_to_line(build_json_object([
+            ("time", Some(text_to_json(span.start()))),
+            ("end", Some(text_to_json(self.end()))),
+            ("target", Some(text_to_json(span.target()))),
+            ("span", Some(text_to_json(span.name()))),
+            ("kind", Some(text_to_json(span.kind().name()))),
+            ("status", span.status().name().map(text_to_json)),
+            ("status_message", nonempty_text_to_json(span.status().description())),
+            ("attributes", nonempty_attributes_to_json(span.attributes())),
+            ("dropped_attributes", nonzero_to_json(span.attributes().dropped())),
+            ("events", build_nonempty_json_array(span.events().iter().map(event_to_json))),
+            ("dropped_events", nonzero_to_json(span.dropped_events())),
+            ("links", build_nonempty_json_array(span.links().iter().map(link_to_json))),
+            ("dropped_links", nonzero_to_json(span.dropped_links())),
+            ("trace_id", Some(text_to_json(span.context().trace_id()))),
+            ("span_id", Some(text_to_json(span.context().span_id()))),
+            ("trace_flags", Some(text_to_json(span.context().trace_flags_text()))),
+            ("parent_span_id", span.parent().map(|parent| text_to_json(parent.span_id()))),
         ]))
     }
 }
 
-fn event_object(event: &Event) -> Json {
-    object([
-        ("name", Some(text(&event.name))),
-        ("time", Some(text(event.time))),
-        ("attributes", attributes_object(&event.attributes)),
-        ("dropped_attributes", nonzero(event.attributes.dropped())),
+fn event_to_json(event: &Event) -> Json {
+    build_json_object([
+        ("name", Some(text_to_json(&event.name))),
+        ("time", Some(text_to_json(event.time))),
+        ("attributes", nonempty_attributes_to_json(&event.attributes)),
+        ("dropped_attributes", nonzero_to_json(event.attributes.dropped())),
     ])
 }
 
-fn link_object(link: &Link) -> Json {
-    object([
-        ("trace_id", Some(text(link.context.trace_id()))),
-        ("span_id", Some(text(link.context.span_id()))),
-        ("trace_flags", Some(trace_flags(&link.context))),
-        ("attributes", attributes_object(&link.attributes)),
-        ("dropped_attributes", nonzero(link.attributes.dropped())),
+fn link_to_json(link: &Link) -> Json {
+    build_json_object([
+        ("trace_id", Some(text_to_json(link.context.trace_id()))),
+        ("span_id", Some(text_to_json(link.context.span_id()))),
+        ("trace_flags", Some(text_to_json(link.context.trace_flags_text()))),
+        ("attributes", nonempty_attributes_to_json(&link.attributes)),
+        ("dropped_attributes", nonzero_to_json(link.attributes.dropped())),
     ])
-}
-
-fn trace_flags(context: &SpanContext) -> Json {
-    Json::from(context.trace_flags() as u64)
 }
 
 /// The object of `attributes`, or `None` for none.
-fn attributes_object(attributes: &Attributes) -> Option<Json> {
-    if attributes.is_empty() {
-        None
-    } else {
-        Some(entries_object(attributes))
-    }
+fn nonempty_attributes_to_json(attributes: &Attributes) -> Option<Json> {
+    (!attributes.is_empty()).then(|| map_to_json(attributes))
 }
 
-fn entries_object(entries: &Attributes) -> Json {
-    object(entries.iter().map(|(key, value)| (key, Some(plain_value(value)))))
+/// The object of `entries`, also for none.
+fn map_to_json(entries: &Attributes) -> Json {
+    build_json_object(entries.iter().map(|(key, value)| (key, Some(value_to_json(value)))))
 }
 
 /// The value as "AnyValue representation for non-OTLP protocols" of OpenTelemetry writes one within an
 /// array or a map.
-fn plain_value(value: &Value) -> Json {
+fn value_to_json(value: &Value) -> Json {
     match value {
         Value::Empty => Json::Null,
-        Value::String(content) => text(content),
+        Value::String(content) => text_to_json(content),
         Value::Bool(is_true) => Json::Bool(*is_true),
         Value::Int(number) => Json::from(*number),
-        Value::Double(number) => double(*number),
-        Value::Bytes(content) => bytes(content),
-        Value::Array(items) => Json::Array(items.iter().map(plain_value).collect()),
-        Value::Map(entries) => entries_object(entries),
-        Value::Redacted => redacted(),
+        Value::Double(number) => double_to_json(*number),
+        Value::Bytes(content) => bytes_to_json(content),
+        Value::Array(items) => Json::Array(items.iter().map(value_to_json).collect()),
+        Value::Map(entries) => map_to_json(entries),
+        Value::Redacted => build_redacted_json(),
     }
 }
 
 /// The compact text of `json` with each character of the escape rule escaped. JSON leaves some of them
 /// as they are, and in a finished text those stand only inside strings, so one pass over it is sound.
-fn line(json: Json) -> String {
+fn json_to_line(json: Json) -> String {
     let mut line = String::new();
     for character in json.to_string().chars() {
         if is_unsafe(character) {

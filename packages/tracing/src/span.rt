@@ -3,6 +3,7 @@
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
 use crate::attributes::Attributes;
+use crate::bounded_list::BoundedList;
 use crate::id::SpanId;
 use crate::limits::Limits;
 use crate::span_context::SpanContext;
@@ -21,10 +22,8 @@ pub struct Span {
     start: Timestamp,
     status: Status,
     attributes: Attributes,
-    events: Vec<Event>,
-    dropped_events: u32,
-    links: Vec<Link>,
-    dropped_links: u32,
+    events: BoundedList<Event>,
+    links: BoundedList<Link>,
     limits: Limits,
 }
 
@@ -35,20 +34,21 @@ pub struct EndedSpan {
     end: Timestamp,
 }
 
-/// How a span relates to the spans around it.
+/// How a span relates to the spans around it. The number of each is that of the enum `SpanKind` of OTLP,
+/// whose 0 stands for an unknown kind.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SpanKind {
     /// An operation within the program.
     #[default]
-    Internal,
+    Internal = 1,
     /// The handling of a request that came from outside.
-    Server,
+    Server = 2,
     /// A request to another program, up to its answer.
-    Client,
+    Client = 3,
     /// The hand-over of a message to a broker.
-    Producer,
+    Producer = 4,
     /// The handling of a message from a broker.
-    Consumer,
+    Consumer = 5,
 }
 
 /// How the operation of a span ended.
@@ -101,10 +101,8 @@ impl Span {
             start,
             status: Status::default(),
             attributes: Attributes::new(),
-            events: Vec::new(),
-            dropped_events: 0,
-            links: Vec::new(),
-            dropped_links: 0,
+            events: BoundedList::new(),
+            links: BoundedList::new(),
             limits: Limits::default(),
         }
     }
@@ -152,22 +150,16 @@ impl Span {
 
     /// Adds an event with its attributes held to the limits. One beyond the limit is dropped and counted.
     pub fn add_event(&mut self, event: Event) {
-        if self.events.len() < self.limits.max_items() {
-            let attributes = event.attributes.limited(&self.limits);
-            self.events.push(Event { name: event.name, time: event.time, attributes });
-        } else {
-            self.dropped_events = self.dropped_events.saturating_add(1);
-        }
+        // Limited also where it is dropped next, so that the drop recurses no deeper than the limits.
+        let attributes = event.attributes.limited(&self.limits);
+        self.events.push(Event { name: event.name, time: event.time, attributes }, self.limits.max_items());
     }
 
     /// Adds a link with its attributes held to the limits. One beyond the limit is dropped and counted.
     pub fn add_link(&mut self, link: Link) {
-        if self.links.len() < self.limits.max_items() {
-            let attributes = link.attributes.limited(&self.limits);
-            self.links.push(Link { context: link.context, attributes });
-        } else {
-            self.dropped_links = self.dropped_links.saturating_add(1);
-        }
+        // Limited first for the reason in `add_event`.
+        let attributes = link.attributes.limited(&self.limits);
+        self.links.push(Link { context: link.context, attributes }, self.limits.max_items());
     }
 
     /// Sets the status by the rule of OpenTelemetry: `Status::Ok` is final, and `Status::Unset` changes
@@ -227,22 +219,22 @@ impl Span {
 
     /// The events, in the order they were added.
     pub fn events(&self) -> &[Event] {
-        &self.events
+        self.events.items()
     }
 
     /// How many events were dropped beyond the limit.
     pub fn dropped_events(&self) -> u32 {
-        self.dropped_events
+        self.events.dropped()
     }
 
     /// The links, in the order they were added.
     pub fn links(&self) -> &[Link] {
-        &self.links
+        self.links.items()
     }
 
     /// How many links were dropped beyond the limit.
     pub fn dropped_links(&self) -> u32 {
-        self.dropped_links
+        self.links.dropped()
     }
 }
 
@@ -277,12 +269,20 @@ impl SpanKind {
 }
 
 impl Status {
-    /// The word both lines write.
-    pub(crate) fn name(&self) -> &'static str {
+    /// The word both lines write, or `None` for `Unset`, which every form leaves out.
+    pub(crate) fn name(&self) -> Option<&'static str> {
         match self {
-            Status::Unset => "unset",
-            Status::Ok => "ok",
-            Status::Error(_) => "error",
+            Status::Unset => None,
+            Status::Ok => Some("ok"),
+            Status::Error(_) => Some("error"),
+        }
+    }
+
+    /// The description of an `Error`, and empty for any other status. Every form leaves out an empty one.
+    pub(crate) fn description(&self) -> &str {
+        match self {
+            Status::Error(description) => description,
+            _ => "",
         }
     }
 }

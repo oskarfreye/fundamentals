@@ -1,7 +1,7 @@
 //! The checks of rattlebell__tracing: the data and its limits, W3C Trace Context, the filter, the two
 //! lines, and OTLP. Each submodule names the standard its expected values come from.
 
-use rattlebell__tracing::{SpanContext, SpanId, Timestamp, TraceId};
+use rattlebell__tracing::{Attributes, Event, Link, SpanContext, SpanId, Timestamp, TraceId};
 
 mod context;
 mod data;
@@ -32,7 +32,24 @@ fn span_id() -> SpanId {
     SpanId::from_bytes([9; 8]).unwrap()
 }
 
+/// The span id whose 16 digits are those of `number`.
+fn span_id_of(number: u64) -> SpanId {
+    SpanId::from_bytes(number.to_be_bytes()).unwrap()
+}
+
 /// A sampled context of this program with the ids above.
 fn context() -> SpanContext {
     SpanContext::new(trace_id(), span_id(), true)
+}
+
+fn event_with(name: &str, time: Timestamp, attributes: &Attributes) -> Event {
+    let mut event = Event::new(name, time);
+    event.attributes = attributes.clone();
+    event
+}
+
+fn link_with(context: SpanContext, attributes: &Attributes) -> Link {
+    let mut link = Link::new(context);
+    link.attributes = attributes.clone();
+    link
 }

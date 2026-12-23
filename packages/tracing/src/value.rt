@@ -81,7 +81,10 @@ impl Value {
                 bytes.truncate(limits.max_value_length());
                 Value::Bytes(bytes)
             }
-            Value::Array(_) | Value::Map(_) if is_too_deep => Value::Empty,
+            Value::Array(_) | Value::Map(_) if is_too_deep => {
+                discard(self);
+                Value::Empty
+            }
             Value::Array(items) => {
                 Value::Array(items.into_iter().map(|item| item.limited_at(depth + 1, limits)).collect())
             }
@@ -89,6 +92,19 @@ impl Value {
                 Value::Map(entries.map_values(|value| value.limited_at(depth + 1, limits)))
             }
             other => other,
+        }
+    }
+}
+
+/// Drops `value` level by level. The drop the language writes recurses once per level, so a value nested
+/// deep enough would overflow the stack.
+fn discard(value: Value) {
+    let mut left = vec![value];
+    while let Some(value) = left.pop() {
+        match value {
+            Value::Array(items) => left.extend(items),
+            Value::Map(entries) => left.extend(entries.into_values()),
+            _ => {}
         }
     }
 }

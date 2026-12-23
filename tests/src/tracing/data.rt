@@ -8,7 +8,7 @@ use rattlebell__tracing::{
     Status, Timestamp, TimestampOutOfRange, TraceId, TraceState, Value, ZeroId,
 };
 
-use super::{context, span_id, start, trace_id};
+use super::{context, event_with, link_with, span_id, span_id_of, start, trace_id};
 use crate::lawful;
 
 pub fn run() {
@@ -19,6 +19,8 @@ pub fn run() {
     doubles();
     attributes();
     value_limits();
+    deep_values(|value| Value::from(vec![value]));
+    deep_values(|value| Value::from(Attributes::new().with("k", value)));
     children();
     span_limits();
     statuses();
@@ -179,18 +181,54 @@ fn value_limits() {
     assert_eq!(limited.get("map"), Some(&Value::Map(entries)));
 
     // The default depth keeps 64 arrays and empties the 65th.
-    let mut deep = Value::from(vec![]);
-    for _ in 0..64 {
-        deep = Value::from(vec![deep]);
+    let deep = nest(65, |value| Value::from(vec![value]));
+    assert_cut_at_64(&Attributes::new().with("deep", deep).limited(&Limits::default()));
+}
+
+/// The number 1 within `depth` arrays or maps, each of which `wrap` puts around the value it is given.
+fn nest(depth: usize, wrap: impl Fn(Value) -> Value) -> Value {
+    let mut value = Value::from(1);
+    for _ in 0..depth {
+        value = wrap(value);
     }
-    let limited = Attributes::new().with("deep", deep).limited(&Limits::default());
-    let mut value = limited.get("deep").unwrap();
+    value
+}
+
+/// Checks that the attribute `deep` is 64 arrays or maps around a `Value::Empty`, each with one item.
+fn assert_cut_at_64(attributes: &Attributes) {
+    let mut value = attributes.get("deep").unwrap();
     let mut depth = 0;
-    while let Value::Array(items) = value {
+    loop {
+        value = match value {
+            Value::Array(items) => &items[0],
+            Value::Map(entries) => entries.get("k").unwrap(),
+            _ => break,
+        };
         depth += 1;
-        value = &items[0];
     }
     assert_eq!((depth, value), (64, &Value::Empty));
+}
+
+/// A value nested so deep that its drop by recursion overflows the stack, at each place that holds one to
+/// the limits. `wrap` is that of `nest`. No such value is cloned, compared, or dropped here.
+fn deep_values(wrap: impl Fn(Value) -> Value) {
+    let deep = || Attributes::new().with("deep", nest(1_000_000, &wrap));
+    assert_cut_at_64(&deep().limited(&Limits::default()));
+
+    let limits = Limits::default().with_max_items(1);
+    let mut span = Span::root(context(), "http", "GET /", start()).with_limits(limits);
+    span.set_attribute("deep", nest(1_000_000, &wrap));
+    span.set_attribute("beyond", nest(1_000_000, &wrap));
+    for _ in 0..2 {
+        span.add_event(Event { name: String::from("e"), time: start(), attributes: deep() });
+        span.add_link(Link { context: context(), attributes: deep() });
+    }
+    assert_eq!((span.attributes().len(), span.attributes().dropped()), (1, 1));
+    assert_eq!((span.events().len(), span.dropped_events()), (1, 1));
+    assert_eq!((span.links().len(), span.dropped_links()), (1, 1));
+    for attributes in [span.attributes(), &span.events()[0].attributes, &span.links()[0].attributes] {
+        assert_cut_at_64(attributes);
+    }
 }
 
 fn children() {
@@ -203,7 +241,7 @@ fn children() {
     let mut state = TraceState::default();
     state.insert("rojo", "1").unwrap();
     let parent = SpanContext::new(trace_id(), span_id(), false).with_state(state.clone());
-    let id = SpanId::from_bytes([1; 8]).unwrap();
+    let id = span_id_of(1);
     let mut child = Span::child(&parent, id, "sql", "query", start()).with_kind(SpanKind::Client);
     child.set_name("select");
     assert_eq!(child.parent(), Some(&parent));
@@ -217,12 +255,8 @@ fn span_limits() {
     let mut span = Span::root(context(), "http", "GET /", start()).with_limits(limits);
     for key in ["a", "b", "c", "a"] {
         span.set_attribute(key, "xy");
-        let mut event = Event::new(key, start());
-        event.attributes = details.clone();
-        span.add_event(event);
-        let mut link = Link::new(context());
-        link.attributes = details.clone();
-        span.add_link(link);
+        span.add_event(event_with(key, start(), &details));
+        span.add_link(link_with(context(), &details));
     }
     assert_eq!((span.attributes().len(), span.attributes().dropped()), (2, 1));
     assert_eq!(span.attributes().get("a"), Some(&Value::from("x")));
@@ -264,11 +298,11 @@ fn ends() {
 fn lawful_traits() {
     let epoch = Timestamp::from_unix_nanos(0);
     assert!(lawful::holds_laws(&epoch, &Timestamp::from_unix_nanos(0), &start()));
-    assert!(lawful::is_same(&TimestampOutOfRange, &TimestampOutOfRange));
-    assert!(lawful::hashes_alike(&TimestampOutOfRange, &TimestampOutOfRange));
-    assert!(lawful::holds_laws(&SpanId::from_bytes([1; 8]).unwrap(), &SpanId::from_bytes([1; 8]).unwrap(), &span_id()));
-    assert!(lawful::is_same(&ZeroId, &ZeroId));
-    assert!(lawful::hashes_alike(&ZeroId, &ZeroId));
+    assert!(lawful::holds_equality_laws(&TimestampOutOfRange, &TimestampOutOfRange));
+    assert!(!lawful::is_less(&TimestampOutOfRange, &TimestampOutOfRange));
+    assert!(lawful::holds_laws(&span_id_of(1), &span_id_of(1), &span_id()));
+    assert!(lawful::holds_equality_laws(&ZeroId, &ZeroId));
+    assert!(!lawful::is_less(&ZeroId, &ZeroId));
     assert!(lawful::holds_laws(&Level::Trace, &Level::Trace, &Level::Fatal));
     assert!(lawful::holds_laws(&SpanKind::Internal, &SpanKind::Internal, &SpanKind::Server));
     assert!(lawful::holds_laws(&Status::Unset, &Status::Unset, &Status::Ok));
@@ -279,28 +313,20 @@ fn lawful_traits() {
 
     // Of these, the order is left out: each can hold a float by its bits.
     let nan = Double::from(f64::NAN);
-    assert!(lawful::is_same(&nan, &Double::from(f64::NAN)));
-    assert!(lawful::hashes_alike(&nan, &Double::from(f64::NAN)));
+    assert!(lawful::holds_equality_laws(&nan, &Double::from(f64::NAN)));
     assert!(!lawful::is_same(&Double::from(0.0), &Double::from(-0.0)));
     let attributes = Attributes::new().with("a", 1.5);
-    assert!(lawful::is_same(&attributes, &attributes.clone()));
-    assert!(lawful::hashes_alike(&attributes, &attributes.clone()));
+    assert!(lawful::holds_equality_laws(&attributes, &attributes.clone()));
     let value = Value::from(attributes);
-    assert!(lawful::is_same(&value, &value.clone()));
-    assert!(lawful::hashes_alike(&value, &value.clone()));
+    assert!(lawful::holds_equality_laws(&value, &value.clone()));
     let event = Event::new("a", start());
-    assert!(lawful::is_same(&event, &event.clone()));
-    assert!(lawful::hashes_alike(&event, &event.clone()));
+    assert!(lawful::holds_equality_laws(&event, &event.clone()));
     let link = Link::new(context());
-    assert!(lawful::is_same(&link, &link.clone()));
-    assert!(lawful::hashes_alike(&link, &link.clone()));
+    assert!(lawful::holds_equality_laws(&link, &link.clone()));
     let record = LogRecord::new(start(), Level::Info, "http", "done");
-    assert!(lawful::is_same(&record, &record.clone()));
-    assert!(lawful::hashes_alike(&record, &record.clone()));
+    assert!(lawful::holds_equality_laws(&record, &record.clone()));
     let span = Span::root(context(), "http", "GET /", start());
-    assert!(lawful::is_same(&span, &span.clone()));
-    assert!(lawful::hashes_alike(&span, &span.clone()));
+    assert!(lawful::holds_equality_laws(&span, &span.clone()));
     let ended = span.end(start());
-    assert!(lawful::is_same(&ended, &ended.clone()));
-    assert!(lawful::hashes_alike(&ended, &ended.clone()));
+    assert!(lawful::holds_equality_laws(&ended, &ended.clone()));
 }

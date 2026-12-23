@@ -4,10 +4,10 @@
 use rattlebell__json::parse;
 use rattlebell__tracing::{
     otlp_logs, otlp_traces, Attributes, EndedSpan, Event, Level, Limits, Link, LogRecord, Secret, Span,
-    SpanContext, SpanId, SpanKind, Status, Timestamp, TraceId, TraceState, Value,
+    SpanContext, SpanKind, Status, Timestamp, TraceId, TraceState, Value,
 };
 
-use super::{context, start, trace_id};
+use super::{context, event_with, link_with, span_id, span_id_of, start, trace_id};
 
 pub fn run() {
     example_of_traces();
@@ -33,7 +33,7 @@ fn nanos(unix_nanos: u64) -> Timestamp {
 
 fn example_context() -> SpanContext {
     let trace_id = TraceId::from_bytes(0x5b8efff798038103d269b633813fc60cu128.to_be_bytes()).unwrap();
-    SpanContext::new(trace_id, SpanId::from_bytes(0xeee19b7ec3c1b174u64.to_be_bytes()).unwrap(), false)
+    SpanContext::new(trace_id, span_id_of(0xeee19b7ec3c1b174), false)
 }
 
 fn example_resource() -> Attributes {
@@ -43,11 +43,10 @@ fn example_resource() -> Attributes {
 /// `examples/trace.json` in the order of the messages, with the departures of the package: ids in lower
 /// case, a scope with neither a version nor attributes, and the `flags`, which it always writes.
 fn example_of_traces() {
-    let id = |id: u64| SpanId::from_bytes(id.to_be_bytes()).unwrap();
-    let parent = SpanContext::new(example_context().trace_id(), id(0xeee19b7ec3c1b173), false);
+    let parent = SpanContext::new(example_context().trace_id(), span_id_of(0xeee19b7ec3c1b173), false);
     let mut span = Span::child(
         &parent,
-        id(0xeee19b7ec3c1b174),
+        example_context().span_id(),
         "my.library",
         "I'm a server span",
         nanos(1_544_712_660_000_000_000),
@@ -127,20 +126,15 @@ fn whole_span() {
     let remote = SpanContext::from_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
         .unwrap()
         .with_state(TraceState::parse("rojo=00f0,congo=t61").unwrap());
-    let id = SpanId::from_bytes([1; 8]).unwrap();
-    let mut span = Span::child(&remote, id, "http", "GET /", nanos(5))
+    let mut span = Span::child(&remote, span_id_of(0x0101010101010101), "http", "GET /", nanos(5))
         .with_kind(SpanKind::Server)
         .with_limits(Limits::default().with_max_items(1));
     let details = Attributes::new().with("a", 1).with("b", 2);
     span.set_attribute("a", 1);
     span.set_attribute("b", 2);
-    let mut event = Event::new("exception", nanos(6));
-    event.attributes = details.clone();
-    let mut link = Link::new(remote.clone());
-    link.attributes = details.clone();
     for _ in 0..3 {
-        span.add_event(event.clone());
-        span.add_link(link.clone());
+        span.add_event(event_with("exception", nanos(6), &details));
+        span.add_link(link_with(remote.clone(), &details));
     }
     span.set_status(Status::Error(String::from("no route")));
     let resource = details.limited(&Limits::default().with_max_items(1));
@@ -233,13 +227,10 @@ fn flags() {
         let header = format!("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-{}", flags);
         SpanContext::from_traceparent(&header).unwrap()
     };
-    let local = |sampled: bool| {
-        SpanContext::new(trace_id(), SpanId::from_bytes(0x00f067aa0ba902b7u64.to_be_bytes()).unwrap(), sampled)
-    };
+    let local = |sampled: bool| SpanContext::new(trace_id(), span_id_of(0x00f067aa0ba902b7), sampled);
     let ids = r#""traceId":"4bf92f3577b34da6a3ce929d0e0e4736","spanId":"#;
     for (other, number) in [(local(false), 256), (local(true), 257), (remote("00"), 768), (remote("01"), 769)] {
-        let id = SpanId::from_bytes([9; 8]).unwrap();
-        let child = Span::child(&other, id, "t", "n", nanos(0));
+        let child = Span::child(&other, span_id(), "t", "n", nanos(0));
         let members = format!(
             r#"{}"0909090909090909","parentSpanId":"00f067aa0ba902b7","flags":{},"name":"n","kind":1"#,
             ids, number
