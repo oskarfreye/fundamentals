@@ -60,6 +60,14 @@
       "path": "../packages/sha2",
       "dependencies": []
     },
+    "rattlebell__template": {
+      "source": "path",
+      "path": "../packages/template",
+      "dependencies": [
+        "rattlebell__json",
+        "rattlebell__url"
+      ]
+    },
     "rattlebell__tracing": {
       "source": "path",
       "path": "../packages/tracing",
