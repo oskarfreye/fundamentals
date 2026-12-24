@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌%◌, ◌/◌, ◌<◌
+from Prim.Native.Nat use ℕ, ◌%◌, ◌/◌, ◌<◌, ◌^◌
 from Rattle.core.specs.Numbers.Decimal use of_natural
 from Rattle.rattlebell__hex.types use InvalidDigit, OddLength, codec-DecodeError
 from RattleGenerated.Prelude use Err, Ok, Result
@@ -18,6 +18,10 @@ pub from Rattle.std.specs.Fmt use exactly
 -- What follows from the contracts, for the proofs of a caller.
 pub mod Lemmas
 
+-- A contract sees a `&[u8]` or a `Vec<u8>` as a list of naturals. The proofs of a caller know this of each.
+abbrev pub AllBytes : (bytes : List ℕ) → Type 0
+AllBytes = All (λ byte. byte < 2 ^ 8)
+
 -- The values of the two digits of each byte, the high one first.
 abbrev pub halves : (bytes : List ℕ) → List ℕ
 halves [] = []
@@ -31,7 +35,7 @@ encoded is_upper bytes = map (symbol is_upper) (halves bytes)
 abbrev pub IsDigit : (byte : ℕ) → Type 0
 IsDigit byte = digit_value byte < 16
 
--- What `decode` returns for a text. No text has two such results, as `Lemmas.Laws.only_one` shows.
+-- What `decode` returns for a text. No text has two such results, as `Lemmas.Laws.decoded_once` shows.
 abbrev pub Decodes : (text : List ℕ) → Result (List ℕ) codec-DecodeError → Type 0
 Decodes text (Ok bytes) = All IsDigit text × (map digit_value text ≡ halves bytes)
 Decodes text (Err (OddLength size)) = (size ≡ length text) × (size % 2 ≡ 1)

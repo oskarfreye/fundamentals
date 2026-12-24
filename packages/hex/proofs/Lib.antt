@@ -1,15 +1,16 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use bit_and, bit_or, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
+from Prim.Native.Nat use bit_or, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
 use Rattle.rattlebell__hex.crate.needs as needs
 from Rattle.core.specs.Lemmas.Text.Utf8 use encode_ascii
-from Rattle.rattlebell__hex.specs use HasAt, digit_value, halves, symbol
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_at
+from Rattle.rattlebell__hex.specs use digit_value, halves, symbol
 from Rattle.std.specs.Lemmas.Fmt use weakened
 from native.Bits use bit_and-two-pow-sub-one, mul-two-pow-bit_or
-from native.List use drop, drop_of_length-le, get_elem?-eq-none
+from native.List use drop_of_length-le, get_elem?-eq-none
 from std.Bool use Bool, false, true
-from std.List use List, [], append-nil, append_assoc, map, ◌++◌, ◌∷◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
 from std.Logic use inl, inr
 from std.Path use ap, refl, ◌≡◌
 
@@ -20,12 +21,6 @@ halves_pushed : (bytes : List ℕ) (byte : ℕ) (rest : List ℕ)
 halves_pushed [] _ _ = refl
 halves_pushed (first ∷ bytes) byte rest =
     ap (λ it. first / 16 ∷ first % 16 ∷ it) (halves_pushed bytes byte rest)
-
-drop_next : (list : List ℕ) (index first : ℕ)
-    → HasAt list index first → drop index list ≡ first ∷ drop (suc index) list
-drop_next [] _ _ found = grind only found
-drop_next (_ ∷ _) zero _ found = grind only found
-drop_next (_ ∷ rest) (suc index) first found = drop_next rest index first found
 
 joined : (high low : ℕ) → high < 16 → low < 16 → bit_or (high * 2 ^ 4 % 2 ^ 8) low ≡ high * 16 + low
 joined high low small_high small_low = grind only (mul-two-pow-bit_or 4 high low small_low, small_high)
@@ -72,5 +67,5 @@ codec-decode-loop-index-preserved known =
     let index = known.loop-index.index in
     let (high, at_high, high_is) = known.value_at-high.ensures.value in
     let (low, at_low, low_is) = known.value_at-low.ensures.value in
-    grind (halves_pushed, drop_next digits index high at_high, drop_next digits (index + 1) low at_low,
+    grind (halves_pushed, drop_at digits index at_high, drop_at digits (index + 1) at_low,
       joined (digit_value high) (digit_value low))

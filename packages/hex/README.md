@@ -11,12 +11,13 @@ case, and `decode` takes both. Bad input is an `Err`, never a panic, and no func
 - `encode` and `encode_upper` return exactly the two digits of each byte, the high one first, in their case.
 - `decode` returns the bytes of a text of even length that holds only digits. For any other text it returns the error
   that fits, with the length of the text, or with its first byte that is no digit and the index of that byte.
-- `Display` of `DecodeError` writes exactly the text of the error, and fails only when its writer does.
+- `Display` of `DecodeError` writes exactly the text of the error for a plain `{}`, and fails only when its writer does.
 
 `lemmas/Laws.antt` holds what follows for the proofs of a caller, such as that `decode` gives back the bytes `encode`
 wrote. Import it from `Rattle.rattlebell__hex.specs.Lemmas.Laws`.
 
-Not proven: the text `Debug` writes, and that the memory suffices.
+Not proven: the text `Display` writes for a hole with options such as `{:>60}`, the text `Debug` writes, and that the
+memory suffices.
 
 ## Example
 
