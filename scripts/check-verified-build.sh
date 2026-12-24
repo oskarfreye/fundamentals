@@ -8,10 +8,10 @@ set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-# The digest the tag 0.1.2 of ghcr.io/rattlebell/checker names, as docker pull ghcr.io/rattlebell/checker:0.1.2 prints
+# The digest the tag 0.1.4 of ghcr.io/rattlebell/checker names, as docker pull ghcr.io/rattlebell/checker:0.1.4 prints
 # it. No page names the digest the registry pins, so this copy can lag the image of the platform: renew it with each
 # newer tag of the image, and read "The verified build" in CONTRIBUTING.md again with the bell that tag brings.
-checker_image="ghcr.io/rattlebell/checker@sha256:9f3c6e2e066d06b8dfd6108c7b5e5af178d397ad81385ded93b2f3f54484b47c"
+checker_image="ghcr.io/rattlebell/checker@sha256:65b8469e0b41f23623250db7d3f84740a3e67b4a5342c1f511e72967759fab46"
 
 # exec makes bell the process that Ctrl-C reaches, so it still reports what it decided.
 docker run --rm --init --platform linux/amd64 --user checker --env HOME=/home/checker \

@@ -8,11 +8,6 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 bell="$root/node_modules/.bin/bell"
 
-# The distroless image bell builds in. A copy of COMPILER_CONTAINER_IMAGE in
-# apps/cli/src/toolchain/container.ts of rattlebell/rattlebell at the bell version package.json pins;
-# no command of bell prints it, so renew it with that version.
-runner_image="gcr.io/distroless/static-debian13@sha256:7f8dc7b7524fd10b4b855490a1837aacb4fb0be153f80e181c56902210f6a94f"
-
 finish() {
   status=$?
   if [ "$status" -ne 0 ]; then
@@ -32,6 +27,13 @@ node --test "$root"/scripts/release/*.test.mjs
 
 step="find bell"
 [ -x "$bell" ] || fail "no bell at node_modules/.bin/bell: run pnpm install --frozen-lockfile"
+
+step="read the image bell builds in"
+# The distroless image the test program runs in where the machine cannot run it. No command of bell
+# prints it, so it is read from the code of the installed bell.
+runner_image=$(sed -nE 's/^[[:space:]]*COMPILER_CONTAINER_IMAGE = "(.*)";$/\1/p' \
+  "$root/node_modules/rattlebell/dist/bell.mjs")
+[ -n "$runner_image" ] || fail "the installed bell names no COMPILER_CONTAINER_IMAGE"
 
 step="wire every package into the test program"
 for dir in "$root"/packages/*/; do
