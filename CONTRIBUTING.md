@@ -49,8 +49,9 @@ leaves a crate undecided, and so fails, at a constant in two forms that `bell bu
 a `const fn`, and a `const` reference to a table whose rows name another `const`, such as `&[ROW]`. It accepts the same
 table without the reference, an associated constant that names another constant, and a `concat!` in a `const`. The log
 of the build shows the fault as "the codegen interfaces don't describe" a generated name, "so one is out of date, or a
-constant needs it and the crate's rule lacks `const_eval = True`". So write such a value out and hold each entry by a
-test, as `packages/checksum/src/crc32.rt` does with `check_table_against_bit_by_bit` in `tests/src/checksum.rt`.
+constant needs it and the crate's rule lacks `const_eval = True`". So declare such a table without the reference, and
+write out a value a `const fn` would compute and hold each entry by a test, as `packages/checksum/src/crc32.rt` does
+with `check_table_against_bit_by_bit` in `tests/src/checksum.rt`.
 
 ## The title of a pull request
 
