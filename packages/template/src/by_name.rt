@@ -4,8 +4,8 @@
 //! the search that relies on it.
 //!
 //! `ByName` holds such entries. A type that recurs through its entries, as a `Record` does through
-//! `Value`, holds a `Vec` of its own and calls the two functions, since the verified build derives no
-//! lawful trait for a type that recurs through a generic one.
+//! `Value`, holds a `Vec` of its own and calls the two functions: see "The verified build" in
+//! CONTRIBUTING.md.
 
 use std::lang::rust::native::{Eq, Hash, PartialEq};
 use std::mem;
