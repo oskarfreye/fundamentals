@@ -10,7 +10,7 @@ Each is a streaming state and a one-call function. No input panics, and no funct
 `bell check` proves every function total and each public one to answer what its contract says: `crc32` the bit-by-bit
 division of `specs/Crc32.antt`, `adler32` the two sums of `specs/Adler32.antt`. Each contract leaves one right result
 per input. A message given in parts answers the same as in one call, and two states with equal checksums are equal. Not
-proven: which changes of bytes a checksum catches.
+proven: which changes of bytes a checksum catches, and the text `Debug` writes.
 
 ## Example
 
