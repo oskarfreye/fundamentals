@@ -83,13 +83,12 @@ fn bounds(field: Field) -> (u8, u8) {
     }
 }
 
-/// The names a field takes for its values, from the least one onwards, with a space between two. They are
-/// one text because the verified build leaves a crate undecided at a reference to a table of texts.
-fn names(field: Field) -> &'static str {
+/// The names a field takes for its values, from the least one onwards.
+fn names(field: Field) -> &'static [&'static str] {
     match field {
-        Field::Month => "jan feb mar apr may jun jul aug sep oct nov dec",
-        Field::DayOfWeek => "sun mon tue wed thu fri sat",
-        Field::Second | Field::Minute | Field::Hour | Field::DayOfMonth => "",
+        Field::Month => &["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
+        Field::DayOfWeek => &["sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+        Field::Second | Field::Minute | Field::Hour | Field::DayOfMonth => &[],
     }
 }
 
@@ -168,7 +167,7 @@ impl<'a> Parser<'a> {
         }
         let word = &self.bytes[start..self.index];
         let (mut value, _) = bounds(field);
-        for name in names(field).split(' ') {
+        for name in names(field) {
             if word.eq_ignore_ascii_case(name.as_bytes()) {
                 return Ok(value);
             }
