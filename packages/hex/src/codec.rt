@@ -24,29 +24,39 @@ pub enum DecodeError {
 }
 
 impl fmt::Display for DecodeError {
+    ghost shows = { λ error. Some (specs.exactly (specs.shown error)) };
+
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DecodeError::OddLength { length } => {
                 write!(f, "hexadecimal text of odd length {}", length)
             }
             DecodeError::InvalidDigit { index, byte } => {
-                write!(f, "byte 0x{:02x} at index {} is not a hexadecimal digit", byte, index)
+                write!(f, "byte 0x{} at index {} is not a hexadecimal digit", encode(&[*byte]), index)
             }
         }
     }
 }
 
 /// The hexadecimal text of `bytes` in lower case, two digits per byte.
-pub fn encode(bytes: &[u8]) -> String {
+pub fn encode(bytes: &[u8]) -> String
+    ensures { result ≡ specs.encoded false bytes.now }
+{
     encode_with(bytes, LOWER)
 }
 
 /// The hexadecimal text of `bytes` in upper case, two digits per byte, as RFC 4648 writes it.
-pub fn encode_upper(bytes: &[u8]) -> String {
+pub fn encode_upper(bytes: &[u8]) -> String
+    ensures { result ≡ specs.encoded true bytes.now }
+{
     encode_with(bytes, UPPER)
 }
 
-fn encode_with(bytes: &[u8], digits: &[u8; 16]) -> String {
+fn encode_with(bytes: &[u8], digits: &[u8; 16]) -> String
+    ghost is_upper: { Bool }
+    requires { (value : ℕ) → value < 16 → specs.HasAt digits.now value (specs.symbol is_upper value) }
+    ensures { result ≡ specs.encoded is_upper bytes.now }
+{
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
         text.push(digits[(byte >> 4) as usize] as char);
@@ -59,7 +69,9 @@ fn encode_with(bytes: &[u8], digits: &[u8; 16]) -> String {
 ///
 /// The empty text gives no bytes. A text of odd length is `DecodeError::OddLength`; otherwise the
 /// first byte that is no digit is `DecodeError::InvalidDigit`.
-pub fn decode(text: &str) -> Result<Vec<u8>, DecodeError> {
+pub fn decode(text: &str) -> Result<Vec<u8>, DecodeError>
+    ensures { specs.Decodes text.now result }
+{
     let digits = text.as_bytes();
     if digits.len() % 2 != 0 {
         return Err(DecodeError::OddLength { length: digits.len() });
@@ -75,12 +87,19 @@ pub fn decode(text: &str) -> Result<Vec<u8>, DecodeError> {
     Ok(bytes)
 }
 
-fn value_at(digits: &[u8], index: usize) -> Result<u8, DecodeError> {
+fn value_at(digits: &[u8], index: usize) -> Result<u8, DecodeError>
+    requires { index < length digits.now }
+    ensures {
+        (byte : ℕ) × specs.HasAt digits.now index byte
+        × elim result [
+            Ok value ↦ specs.IsDigit byte × (value ≡ specs.digit_value byte)
+          | Err error ↦ ¬ (specs.IsDigit byte) × (error ≡ types.InvalidDigit index byte)
+        ]
+    }
+{
     let byte = digits[index];
-    match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
-        b'A'..=b'F' => Ok(byte - b'A' + 10),
-        _ => Err(DecodeError::InvalidDigit { index, byte }),
+    match (byte as char).to_digit(16) {
+        Some(value) => Ok(value as u8),
+        None => Err(DecodeError::InvalidDigit { index, byte }),
     }
 }
