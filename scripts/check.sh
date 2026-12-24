@@ -9,8 +9,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 bell="$root/node_modules/.bin/bell"
 
 # The distroless image bell builds in. A copy of COMPILER_CONTAINER_IMAGE in
-# apps/cli/src/toolchain/container.ts of rattlebell/rattlebell at the bell version package.json pins;
-# no command of bell prints it, so renew it with that version.
+# node_modules/rattlebell/dist/bell.mjs, the bell package.json pins; no command of bell prints it, so
+# renew it with that version.
 runner_image="gcr.io/distroless/static-debian13@sha256:7f8dc7b7524fd10b4b855490a1837aacb4fb0be153f80e181c56902210f6a94f"
 
 finish() {
