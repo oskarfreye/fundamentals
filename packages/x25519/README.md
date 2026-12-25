@@ -4,7 +4,26 @@ X25519, the key agreement over Curve25519 of RFC 7748, sections 5 and 6.1. Two s
 public key of 32 bytes and reach the same secret. A public key that would make the secret all zeros is
 an error. No input aborts, and no function does IO.
 
-Built without proofs so far: its functions are partial, so a `#[total]` caller cannot call them yet.
+## What is proven
+
+`bell check` proves these claims, which the contracts in `src/` state in the words of `specs/Lib.antt`:
+
+- Every function is total: none panics and each ends, so a `#[total]` caller can call them.
+- `public_key` returns X25519 of the private key and the base point 9. `specs/Ladder.antt` writes out
+  what X25519 is, after the pseudocode of RFC 7748, section 5.
+- `agree` returns X25519 of the private key and the peer's public key, and `LowOrderPoint` exactly when
+  that value is all zeros.
+- `from_bytes` and `as_bytes` keep every byte.
+- `Display` of `LowOrderPoint` writes exactly its text for a plain `{}`, and fails only when its writer
+  does.
+
+`lemmas/Laws.antt` holds what follows for the proofs of a caller. For any two private keys both sides
+reach the same secret, and neither a public key nor that secret is all zeros, so `agree` refuses no
+honest peer. Import it from `Rattle.rattlebell__x25519.specs.Lemmas.Laws`.
+
+Not proven: that `specs/Ladder.antt` says what the RFC says, which only a reader can compare; how hard
+a secret is to find; anything about timing; the text `Display` writes for a hole with options such as
+`{:>60}`; the text `Debug` writes; and that the memory suffices.
 
 ## Example
 

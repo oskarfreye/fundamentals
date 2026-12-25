@@ -102,6 +102,9 @@ fn whole_urls() {
     for value in unsafe_values {
         assert_eq!(shown("<a href=\"{{ x }}\">", value), "<a href=\"about:invalid#unsafe-url\">", "{:?}", value);
     }
+    // A browser drops the space, so the value stands at the start of the URL.
+    let after_space = shown("<a href=\" {{ x }}\">", "javascript:alert(1)");
+    assert_eq!(after_space, "<a href=\" about:invalid#unsafe-url\">");
     assert_eq!(shown("<a href=\"{{ x }}\">", 12i64), "<a href=\"12\">");
     assert_eq!(shown("<a href=\"{{ x }}\">", Value::Null), "<a href=\"\">");
 }
@@ -533,6 +536,8 @@ fn line_feeds() {
         ("<pre></pre>{{ x }}", "\na", "<pre></pre>\na"),
         ("<p>{{ x }}</p>", "\na", "<p>\na</p>"),
         ("<p title=\"<pre>{{ x }}\">", "\na", "<p title=\"<pre>\na\">"),
+        // A browser reads this carriage return and the line feed of the value as one line feed.
+        ("a\r{{ x }}", "\nb", "a\r\nb"),
     ];
     for (text, value, expected) in cases {
         assert_eq!(shown(text, value), expected, "{}", text);

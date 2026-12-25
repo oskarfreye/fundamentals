@@ -6,7 +6,10 @@
 //! and indented through `to_pretty_string`, in a form that parses back to the same value. No
 //! input panics, and no function does IO.
 
+#![total]
+
 mod cursor;
+mod debug;
 mod error;
 mod number;
 mod object;

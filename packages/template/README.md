@@ -5,7 +5,64 @@ each value the escaping of its place; `render` writes the text as often as a pro
 is safe is refused when the set is parsed. Bad input is an `Err`, never a panic, and no function does IO: the caller
 brings the text of each template and sends the page.
 
-Built without proofs so far: its functions are partial, so a `#[total]` caller cannot call them yet.
+## What is proven
+
+`bell check` proves these claims, which the contracts in `src/` state in the words of `specs/`:
+
+- Every function is total, but for `Record::from_iter`: none panics and each ends, so a `#[total]` caller can call them.
+  `from_iter` never panics, but the pairs it is given may never end. `collect()` into a `Record` does not call it, and
+  ends where its iterator does.
+- Each `From` of `Value`, `Value::kind`, and each function of `Html`, `Limits`, and `Record`, with `collect()`, returns
+  exactly the value it names.
+- `Display` of the errors, their kinds, `Position`, and `ValueKind` writes exactly its text for a plain hole such as
+  `{}`. Of a name it quotes, the contract leaves open which characters past ASCII are escaped.
+- `==` holds exactly for the same value, equal values hash alike, and a clone is the same value. Two sets of templates
+  are compared by their names, texts, and limits alone, and hashed by them.
+- `parse` and `parse_with` answer exactly what `specs/Sets.antt` says: each text read by the grammar of
+  `specs/Tokens.antt`, `specs/Expressions.antt`, and `specs/Grammar.antt`, the templates checked against each other, or
+  the first fault with its position. `Templates::get` answers the template of a name, or `None`.
+- `Template::render` answers exactly what `specs/Rendering.antt` says: the nodes of the template walked in their order,
+  with its layouts, includes, components, and fills, each expression worth what `specs/Evaluating.antt` says, each text
+  and each value handed to the writer at its place, or the first fault with its position.
+- The scanner, which follows the HTML, and the writer do exactly what `specs/Scanning.antt` and `specs/Writing.antt`
+  say: which place a value stands in, which places are refused, and what is written for a value at its place.
+
+`lemmas/Laws.antt` holds what follows for the proofs of a caller. Import it from
+`Rattle.rattlebell__template.specs.Lemmas.Laws`:
+
+- After an `insert` or a `with`, `get` finds the new value under its name and what it found before under every other.
+- A collected record holds what its pairs leave, set one after the other, so of a repeated name the last value stays.
+- A set that was parsed holds its texts as they were given. Each is found by its name, and no other name finds one.
+  Nothing in it is nested deeper than `max_depth`, by the count of `templates_depth` in `specs/Depths.antt`, which
+  leaves out a `fill` tag and parentheses. A `ParseError` stands in one of the templates that were given.
+- A render answers no text longer than `max_output`, and takes no more steps than `max_steps`.
+- A template that was parsed in a set and holds no `{{`, `{%`, or `{#` gives its own text, whatever the values are, if
+  `max_steps` is not zero and the text is not longer than `max_output`.
+- The text of a value that is no `Html` holds no `<`, `>`, `"`, or `'` once it is escaped for HTML, and the JSON of a
+  value holds no `<`, `>`, or `&`.
+- A value that is a whole URL has one of the four schemes or none, or it leads nowhere. After the start of a URL it is
+  one component, which decodes to the text of the value.
+
+Three more laws speak of the private types of the scanner and the writer, so they stand in files of `lemmas/` that may
+change with those:
+
+- The scanner lets a value stand only where a browser is in a state of its place, by the tokenizer of the HTML standard,
+  and after the value the browser is in that state again, whatever the value holds (`Scanner.antt`, `Places.antt`,
+  `Joins.antt`, `Statics.antt`). Only an `Html` has to end between elements itself. The law leaves out `plaintext`, what
+  stands in an `svg` or a `math`, and a `noscript` with scripting, as "What the escaping does not cover" says.
+- A browser reads the text of a value that is no `Html` back as it was, also right after a static `&` or a `<pre>`
+  (`References.antt`). A carriage return and a U+0000 come back as something else, a line feed that starts a value right
+  after a carriage return is read as one with it, and an `Html` that ends in an open character reference changes how the
+  text after it is read.
+- A URL that holds a value has one of the four schemes or none, wherever the values stand in it and whichever branches
+  of the template write its parts, or the URL that replaces an unsafe one stands at its start, behind nothing but the
+  spaces and control characters a browser drops there (`UrlPieces.antt`). The law leaves out a URL whose static text
+  holds a `&`.
+
+Not proven: that the grammar, the evaluation, and the walk in `specs/` say what "The language" and "Places" say below,
+that `specs/Markup.antt`, `specs/References.antt`, and `specs/Schemes.antt` say what the standards say, and that
+`url_names` in `specs/Scanning.antt` lists the attributes that hold a URL, all of which a reader has to compare; the
+text of `Debug`; any text for a hole with options such as `{:>60}`; and that the memory and the stack suffice.
 
 ## Example
 
@@ -54,8 +111,7 @@ assert_eq!(
 - `Number` is the one of `@rattlebell/json`: an integer from `i64::MIN` to `u64::MAX`, or a finite `f64` by
   `Number::from_f64`.
 - `Record`: values by name. `new`, `with(name, value)`, `insert(name, value)`, `get(name)`, and `collect()` from pairs
-  of a `String` and a `Value`, the one way that stays fast for many thousand fields; the last value of a repeated name
-  stays.
+  of a `String` and a `Value`; the last value of a repeated name stays.
 - `Html::from_trusted(text)`: HTML that is written as it is. Only the caller can say that it is safe, and it has to be
   whole, with no tag, comment, or element left open. `as_str` reads it back.
 - `ParseError { position, kind }` and `RenderError { position, kind }`, with `Display`.
@@ -153,14 +209,16 @@ What the escaping does not cover:
   loops that write nothing.
 - The set itself has no limit on its size: its parse takes time and memory in proportion to the texts.
 - A drop, a clone, a comparison, a hash, and `Debug` of a `Value` recurse once per level of its nesting, so bound the
-  nesting of a value that you build from hostile input. Those of `Templates` recurse too, no deeper than `max_depth`
-  lets a template nest.
+  nesting of a value that you build from hostile input. The drop of `Templates` recurses too, no deeper than `max_depth`
+  lets a template nest; its comparison, its hash, and its `Debug` read the names, the texts, and the limits alone.
 
 ## Lawful traits
 
 `Html`, `Limits`, `ValueKind`, `Position`, and the errors with their kinds derive the lawful `Eq`, `Ord`, and `Hash`.
-`Value`, `Record`, `Templates`, and `Template` derive `Eq` and `Hash` but no `Ord`, because `Number` has none. Two sets
-are equal when they hold the same texts under the same names, in the same order and under the same limits.
+`Value`, `Record`, `Templates`, and `Template` have `Eq` and `Hash` but no `Ord`, because `Number` has none. Two sets
+are equal when they hold the same texts under the same names, in the same order and under the same limits. The package
+writes these impls of `Value`, `Record`, and `Templates` itself and proves their laws, because the compiler proves no
+derived one for types that hold each other.
 
 ## License
 

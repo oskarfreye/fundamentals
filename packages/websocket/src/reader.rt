@@ -3,6 +3,7 @@
 //! The bytes of a peer to messages, however the bytes are cut.
 
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
+use std::mem;
 
 use crate::frame::{append_masked, read_close_payload, read_header, Expected, Header, MessageKind, MAX_HEADER_BYTES};
 use crate::limits::Limits;
@@ -14,12 +15,14 @@ use crate::receive_error::ReceiveError;
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Reader {
     limits: Limits,
-    /// The bytes of a header that is not whole yet.
+    /// The bytes of a header that is not whole yet, of which there are none while a frame is held.
     header: Vec<u8>,
     /// The frame whose payload is arriving.
     frame: Option<PartialFrame>,
     /// The message whose next fragment is due, between two of its frames.
     fragmented: Option<PartialMessage>,
+    ghost is_header_held: { specs.IsHeaderHeld frame header },
+    ghost is_bounded: { specs.IsBounded limits frame fragmented },
 }
 
 /// A frame whose header is read.
@@ -30,6 +33,8 @@ struct PartialFrame {
     received: u64,
     /// The message the payload belongs to, with the bytes of the fragments before this one.
     message: PartialMessage,
+    ghost is_within: { received ≤ header.payload_length },
+    ghost is_whole: { specs.is_control message.kind ≡ true → header.is_final ≡ true },
 }
 
 /// A message of which a part has arrived.
@@ -38,25 +43,33 @@ struct PartialMessage {
     kind: MessageKind,
     /// The bytes that have arrived, unmasked.
     payload: Vec<u8>,
-    /// How many bytes of a text are whole characters. At most 3 follow them, so no byte is checked often.
-    /// It stays 0 for every other kind.
+    /// How many bytes of a text are whole characters, up to the end of the last of them. At most 3 follow
+    /// them, so no byte is checked often. It stays 0 for every other kind.
     checked: usize,
+    ghost is_checked: { specs.IsChecked kind payload checked },
 }
 
 impl Reader {
     /// A reader at the start of a stream, which holds each message to `limits`.
-    pub fn new(limits: Limits) -> Reader {
+    pub fn new(limits: Limits) -> Reader
+        ensures { result ≡ specs.fresh_reader limits }
+    {
         Reader { limits, header: Vec::new(), frame: None, fragmented: None }
     }
 
     /// Lets go of the bytes of a message that is not whole, once no more are read.
-    pub fn clear(&mut self) {
+    pub fn clear(&mut self)
+        ensures { self.new ≡ specs.fresh_reader self.old.limits }
+    {
         *self = Reader::new(self.limits);
     }
 
     /// Takes bytes off the front of `input` until one message is whole. `None` says that `input` is used
     /// up before that. `is_masked` is whether the peer has to mask its frames.
-    pub fn read(&mut self, input: &mut &[u8], is_masked: bool) -> Result<Option<Message>, ReceiveError> {
+    pub fn read(&mut self, input: &mut &[u8], is_masked: bool) -> Result<Option<Message>, ReceiveError>
+        ensures { specs.Reads is_masked self.old input.old.now result self.new input.new.now }
+        ensures bounded { specs.IsWithinAnswer self.old.limits result }
+    {
         loop {
             let mut frame = match self.frame.take() {
                 Some(frame) => frame,
@@ -65,7 +78,14 @@ impl Reader {
                     None => return Ok(None),
                 },
             };
+            // Here `self.old` is the reader as it is now, and `args.self.old` as the call got it.
+            prove! { specs.InFrame is_masked args.self.old args.input.old.now self.old frame input.old.now };
             frame.take_payload(input)?;
+            prove! {
+                specs.InFrame is_masked args.self.old args.input.old.now self.old frame input.old.now
+                × (specs.is_broken frame.message ≡ false)
+                × (frame.received < frame.header.payload_length → input.old.now ≡ [])
+            };
             if frame.received < frame.header.payload_length {
                 self.frame = Some(frame);
                 return Ok(None);
@@ -78,28 +98,37 @@ impl Reader {
     }
 
     /// Takes the next header off the front of `input`, or all of `input` if the header is still not whole.
-    fn read_header(&mut self, input: &mut &[u8], is_masked: bool) -> Result<Option<Header>, ReceiveError> {
-        // `header` was too short for a whole header, so it holds fewer than `MAX_HEADER_BYTES`, and a
+    fn read_header(&mut self, input: &mut &[u8], is_masked: bool) -> Result<Option<Header>, ReceiveError>
+        requires { self.old.frame ≡ None }
+        ensures { specs.ReadsHeader is_masked self.old input.old.now result self.new input.new.now }
+    {
+        // The bytes held were too few for a whole header, so they are fewer than `MAX_HEADER_BYTES`, and a
         // header that is whole now ends within `input`.
-        let held = self.header.len();
+        let mut bytes = mem::take(&mut self.header);
+        let held = bytes.len();
         let available = input.len().min(MAX_HEADER_BYTES - held);
-        self.header.extend_from_slice(&input[..available]);
+        bytes.extend_from_slice(&input[..available]);
         let expected = Expected { is_masked, is_continuation_due: self.fragmented.is_some() };
-        match read_header(&self.header, expected)? {
+        let header = match read_header(&bytes, expected)? {
             Some((header, length)) => {
-                self.header.clear();
+                bytes.clear();
                 *input = &input[length - held..];
-                Ok(Some(header))
+                Some(header)
             }
             None => {
                 *input = &input[available..];
-                Ok(None)
+                None
             }
-        }
+        };
+        self.header = bytes;
+        Ok(header)
     }
 
     /// The frame of `header`, with nothing of its payload yet, if the limits allow it.
-    fn begin_frame(&mut self, header: Header) -> Result<PartialFrame, ReceiveError> {
+    fn begin_frame(&mut self, header: Header) -> Result<PartialFrame, ReceiveError>
+        requires { specs.IsRead header }
+        ensures { specs.Begins self.old header result self.new }
+    {
         let message = match header.kind {
             None => self.fragmented.take().ok_or(ReceiveError::UnexpectedContinuation)?,
             Some(kind) => PartialMessage { kind, payload: Vec::new(), checked: 0 },
@@ -121,7 +150,9 @@ impl Reader {
 
 impl PartialFrame {
     /// Takes what `input` holds of the payload off its front.
-    fn take_payload(&mut self, input: &mut &[u8]) -> Result<(), ReceiveError> {
+    fn take_payload(&mut self, input: &mut &[u8]) -> Result<(), ReceiveError>
+        ensures { specs.TakesPayload self.old input.old.now result self.new input.new.now }
+    {
         let missing = self.header.payload_length - self.received;
         // At most the length of `input`, so the cast cuts nothing.
         let available = missing.min(input.len() as u64) as usize;
@@ -135,20 +166,28 @@ impl PartialFrame {
 impl PartialMessage {
     /// Takes `part` of the payload of a frame, which starts at `position` of it. A text is refused as soon as
     /// no later byte can make it UTF-8.
-    fn append(&mut self, part: &[u8], masking_key: Option<[u8; 4]>, position: u64) -> Result<(), ReceiveError> {
+    fn append(&mut self, part: &[u8], masking_key: Option<[u8; 4]>, position: u64) -> Result<(), ReceiveError>
+        ensures { specs.Appends self.old (specs.masked masking_key position part.now) result self.new }
+    {
         append_masked(&mut self.payload, part, masking_key, position);
         if matches!(self.kind, MessageKind::Text) {
             match std::str::from_utf8(&self.payload[self.checked..]) {
                 Ok(_) => self.checked = self.payload.len(),
-                Err(error) if error.error_len().is_none() => self.checked += error.valid_up_to(),
-                Err(_) => return Err(ReceiveError::InvalidUtf8),
+                Err(error) => {
+                    self.checked += error.valid_up_to();
+                    if error.error_len().is_some() {
+                        return Err(ReceiveError::InvalidUtf8);
+                    }
+                }
             }
         }
         Ok(())
     }
 
     /// The message, once its last frame is whole. A text whose last character is cut is refused.
-    fn finish(self) -> Result<Message, ReceiveError> {
+    fn finish(self) -> Result<Message, ReceiveError>
+        ensures { result ≡ specs.finished self }
+    {
         let payload = self.payload;
         Ok(match self.kind {
             MessageKind::Text => Message::Text(String::from_utf8(payload).map_err(|_| ReceiveError::InvalidUtf8)?),

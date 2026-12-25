@@ -5,7 +5,30 @@ one encoding DER allows for each value and refuses every other form of BER. It b
 allocates nothing, recurses nowhere, and says what is wrong and at which byte. No input aborts, and
 no function does IO.
 
-Built without proofs so far: its functions are partial, so a `#[total]` caller cannot call them yet.
+## What is proven
+
+`bell check` proves these claims, which the contracts in `src/` state in the words of `specs/`, the
+rules of X.690 written as definitions:
+
+- Every function is total: none panics and each ends, so a `#[total]` caller can call them.
+- Every read answers exactly the value or the error its definition gives, with the offset of the error,
+  and moves to exactly the position the definition gives. On an error the position stays.
+- `Display` of the errors, of `Tag`, and of `ObjectIdentifier` writes exactly the text of its definition
+  for a plain `{}`, and fails only when its writer does.
+
+From the same definitions, `lemmas/Laws.antt` proves what a caller relies on. The proofs of another
+package import it from `Rattle.rattlebell__der.specs.Lemmas.Laws`:
+
+- An element and what is left after it make up the bytes that were left before it.
+- Every slice handed out lies in the outermost input, and every offset is an index of that input or its
+  end.
+- The bytes of an element are the one encoding DER has for its tag and contents, and that encoding is
+  read back as the element, whatever follows it.
+- The order `read_set` checks is the order of X.690, 11.6.
+
+Not proven: that the definitions say what X.690 says, which a reader has to compare; that no function
+allocates; the text `Display` writes for a hole with options such as `{:>60}`; and the text `Debug`
+writes.
 
 ## Example
 
