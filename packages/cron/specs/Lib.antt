@@ -17,7 +17,6 @@ pub from Rattle.rattlebell__timezone.specs.Reading use moment
 pub from Rattle.std.specs.Fmt use exactly
 
 -- Of the contracts, only those of private functions write these, so they can change with them.
-pub from Expression use greatest_named
 pub from Reading use *
 pub from Rattle.rattlebell__timezone.specs.Steps use run_at
 pub from Rattle.rattlebell__timezone.specs.TimeZone use IsInside, IsPeriod, limit_of

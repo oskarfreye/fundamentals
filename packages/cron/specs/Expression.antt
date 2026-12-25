@@ -161,10 +161,6 @@ named field passes value =
 abbrev pub is_named : Field → List Item → (value : ℕ) → Bool
 is_named field items = named field (λ value. any (is_in value) items)
 
--- The greatest value that a field names, where Sunday is 0 alone.
-abbrev pub greatest_named : Field → ℕ
-greatest_named field = cond (is_week field) 6 (greatest field)
-
 -- What a field says: its values, and whether its first character is `*`.
 abbrev pub FieldContent : Type 0
 FieldContent = parse-FieldContent ℕ

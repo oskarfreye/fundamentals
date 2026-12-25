@@ -8,12 +8,12 @@ from Rattle.core.specs.Lemmas.Text.Pattern use same_bytes, text_eq-eq
 from Rattle.core.specs.Traits.Cmp use is_eq, list_eq, nat_cmp, text_eq
 from Rattle.rattlebell__cron.specs.Calendar use IsWithin
 from Rattle.rattlebell__cron.specs.Expression use
-    FieldContent, byte_at, fault_at, greatest_named, is_blank, is_next, item_at, least, run_end
+    FieldContent, byte_at, fault_at, is_blank, is_next, item_at, least, run_end
 from Rattle.rattlebell__cron.specs.Lemmas.Expression use
     at_most_59, before_end, fault_behind, fault_stands, few_fields, field_fault, field_whole, first_listed, is_before,
     item_added, item_stands, listed_fault, listed_whole, named_one_more, named_same, next_listed, no_values,
     none_before_first, one_step_more, place_of, set_whole, values_within
-from Rattle.rattlebell__cron.specs.Reading use IsItemOf, held_item
+from Rattle.rattlebell__cron.specs.Reading use IsItemOf, greatest_named, held_item
 from Rattle.rattlebell__cron.types use
     error-Fault as Fault, error-Field as Field, error-ParseError as ParseError, parse-Item as Item,
     parse-Parser as Parser

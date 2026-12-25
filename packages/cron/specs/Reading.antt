@@ -1,7 +1,7 @@
 -- How a step of the parser moves it.
 
 from Prim.Native.Nat use ℕ, ◌-◌, ◌^◌, ◌≤◌
-from Rattle.rattlebell__cron.specs.Expression use greatest, item, least
+from Rattle.rattlebell__cron.specs.Expression use greatest, is_week, item, least
 from Rattle.rattlebell__cron.types use
     error-Field as Field, error-ParseError as ParseError, parse-Item as Item, parse-Parser as Parser
 from Rattle.rattlebell__timezone.specs.Steps use then
@@ -35,3 +35,7 @@ holding hold read text index = then (read text index) λ (it, next). Ok (hold it
 -- What `read_item` returns lies within the bounds of its field.
 abbrev pub IsItemOf : Field → Item → Type 0
 IsItemOf field it = least field ≤ it.first × it.first ≤ it.last × it.last ≤ greatest field × 1 ≤ it.step
+
+-- The greatest value in the set of a field, where Sunday is 0 alone.
+abbrev pub greatest_named : Field → ℕ
+greatest_named field = cond (is_week field) 6 (greatest field)
