@@ -6,13 +6,15 @@ from RattleGenerated.Prelude use Err, Ok, Result
 from std.Option use Option, none, some
 from std.Path use ◌≡◌
 
+abbrev pub OnEither : {A Fault : Type 0} (Good : A → Type 0) (Bad : Fault → Type 0) → Result A Fault → Type 0
+OnEither Good _ (Ok it) = Good it
+OnEither _ Bad (Err fault) = Bad fault
+
 abbrev pub OnOk : {A Fault : Type 0} → (A → Type 0) → Result A Fault → Type 0
-OnOk Holds (Ok it) = Holds it
-OnOk _ (Err _) = Unit {0}
+OnOk Good = OnEither Good (λ _. Unit {0})
 
 abbrev pub OnErr : {A Fault : Type 0} → (Fault → Type 0) → Result A Fault → Type 0
-OnErr _ (Ok _) = Unit {0}
-OnErr Holds (Err fault) = Holds fault
+OnErr = OnEither (λ _. Unit {0})
 
 abbrev pub OnSome : {A : Type 0} → (A → Type 0) → Option A → Type 0
 OnSome Holds (some it) = Holds it
@@ -30,6 +32,10 @@ Gives due new result = leaving result new ≡ due
 abbrev pub on_ok : {A B Fault : Type 0} → (A → B) → Result A Fault → Result B Fault
 on_ok change (Ok it) = Ok (change it)
 on_ok _ (Err fault) = Err fault
+
+abbrev pub on_err : {A Fault Other : Type 0} → (Fault → Other) → Result A Fault → Result A Other
+on_err _ (Ok it) = Ok it
+on_err change (Err fault) = Err (change fault)
 
 abbrev pub Becomes : {State Fault : Type 0} → (due : Result State Fault) (new : State) → Result (Unit {0}) Fault
     → Type 0

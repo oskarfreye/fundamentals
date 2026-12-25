@@ -7,7 +7,7 @@ from Rattle.core.specs.Traits.Hash use State
 from Rattle.rattlebell__json.specs.Sameness use hash_number, same_number, variant
 from Rattle.rattlebell__template.specs.Trees use Parsed
 from Rattle.rattlebell__template.specs.Values use
-    Data, Datum, Field, Fields, boolean, count, count_fields, datum, field, fields, fields_of, html, list, no_data,
+    Data, Datum, Field, Fields, boolean, datum, field, fields, fields_in, fields_of, html, items_in, list, no_data,
     no_fields, null, number, text
 from Rattle.rattlebell__template.types use limits-Limits, templates-Templates
 from RattleOwnership.References use RefValue
@@ -50,8 +50,8 @@ abbrev mutual
   hash_value (number it) state = hash_number it (variant 2 state)
   hash_value (text it) state = hash.text it (variant 3 state)
   hash_value (html it) state = hash.text it (variant 4 state)
-  hash_value (list items) state = hash_data items (hash.unsigned 8 (count items) (variant 5 state))
-  hash_value (fields all) state = hash_fields all (hash.unsigned 8 (count_fields all) (variant 6 state))
+  hash_value (list items) state = hash_data items (hash.unsigned 8 (length (items_in items)) (variant 5 state))
+  hash_value (fields all) state = hash_fields all (hash.unsigned 8 (length (fields_in all)) (variant 6 state))
 
   pub hash_data : Data → State → State
   hash_data no_data state = state

@@ -7,7 +7,7 @@ from Rattle.core.specs.Traits.Cmp use Greater, Less, text_cmp
 from Rattle.rattlebell__template.specs.Lemmas.Lists use covers_each
 from Rattle.rattlebell__template.specs.Sameness use same_data, same_fields
 from Rattle.rattlebell__template.specs.Values use
-    Datum, Field, count, count_fields, data_of, deepest, deepest_field, depth, fields_of, size_of_record,
+    Datum, Field, data_of, deepest, deepest_field, depth, fields_in, fields_of, items_in, size_of_record,
     size_of_value, with_field
 from Rattle.std.specs.Collections.BTree use Ascends, Each
 from native.List use length
@@ -32,13 +32,13 @@ fields_differ_by_length (_ ∷ _) [] _ = refl
 fields_differ_by_length (_ ∷ ones) (_ ∷ others) differ =
     grind only (fields_differ_by_length ones others (λ same. differ (ap suc same)))
 
-pub count_is_length : (all : List Datum) → count (data_of all) ≡ length all
-count_is_length [] = refl
-count_is_length (_ ∷ rest) = ap suc (count_is_length rest)
+pub items_are : (all : List Datum) → items_in (data_of all) ≡ all
+items_are [] = refl
+items_are (it ∷ rest) = ap (λ others. it ∷ others) (items_are rest)
 
-pub fields_count_is_length : (all : List Field) → count_fields (fields_of all) ≡ length all
-fields_count_is_length [] = refl
-fields_count_is_length (_ ∷ rest) = ap suc (fields_count_is_length rest)
+pub fields_are : (all : List Field) → fields_in (fields_of all) ≡ all
+fields_are [] = refl
+fields_are (it ∷ rest) = ap (λ others. it ∷ others) (fields_are rest)
 
 item_depth : (all : List Datum) (index : ℕ) (it : Datum) → HasAt all index it → depth it ≤ deepest (data_of all)
 item_depth = covers_each depth (λ all. deepest (data_of all)) λ _ _. (omega, omega)

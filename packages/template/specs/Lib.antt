@@ -23,6 +23,8 @@ pub from Limits use default_limits
 pub from Faults use
     expected_text, parse_error_text, parse_kind_text, place_text, position_text, render_error_text, render_kind_text
 pub from Results use OnOk, on_ok
+pub from Tokens use opening
+pub from Rendering use render, steps_taken
 pub from Sets use answered, index_of, parse, parts_of, template_named
 pub from Depths use templates_depth
 pub from Sameness use hash_record, hash_set, hash_value, same_record, same_set, same_value, sources_given, sources_of
@@ -50,6 +52,7 @@ pub mod Parsing
 pub mod Linking
 pub mod Outlines
 pub mod Evaluating
+pub mod Frames
 pub mod Rendering
 
 pub use Rattle.core.specs.Traits.Iterator as iter
@@ -58,7 +61,7 @@ pub from Rattle.core.specs.Sequences.Search use ends_with, starts_with
 pub from Rattle.core.specs.Text.Str use IsBoundary, IsRange, between, is_utf8
 pub from Rattle.core.specs.Text.Utf8 use IsUtf8
 pub from Rattle.rattlebell__json.specs.Reading use is_space
-pub from Rattle.std.specs.Collections.BTree use is_some
+pub from Rattle.std.specs.Collections.BTree use is_some, now
 pub from Rattle.std.specs.Fmt use is_ok
 pub from Limits use deeper
 pub from Faults use position
@@ -68,7 +71,7 @@ pub from Escapes use AreScalars, escape_of, escapes_of, is_in_reference, last_ou
 pub from Writing use json_string, json_wrote, static_wrote, stepped, text_of, text_wrote, value_wrote, wrote
 pub from Cursor use CutsChunk, GoesOn, Takes, byte_at, is_step, next_byte, quote
 pub from Tokens use
-    Reads, chunk_after, end_fault, expected_at, fault_at, follows, from, opened, opening, past_comment,
+    Reads, chunk_after, end_fault, expected_at, fault_at, follows, from, opened, past_comment,
     past_space, quoted_end_at, read_chunk, read_name, read_number, read_symbol, read_quoted,
     read_word, reserved_words, source_of, take_name, take_symbol, take_word, text_at, word_at
 pub from Grammar use
@@ -91,8 +94,14 @@ pub from Lemmas.Layouts use layouts_left
 pub from Outlines use
     earlier, first_refused, is_plain, outline_in, place_of, refusal, with_fills, with_hole, with_nodes
 pub from Sets use fault_in, fills_fault, layouts_fault, link_fault, linked_parts, names_from, unless
-pub from Evaluating use Pass, pass_of
-pub from Rendering use CallersFit, Calling, FrameFits, callers, calling, setting_at
+pub from Evaluating use
+    Pass, compared_numbers, compared_with_float, evaluate, evaluate_inside, field_of, holds, integer, is_absence,
+    is_true, item_of, key_given, looked_up, pass_of, scope_of, value_of
+pub from Frames use CallersFit, Calling, FrameFits, around_of, callers, calling, setting_at
+pub from Rendering use
+    Renders, RendersIn, block_rendered, body_rendered, component_rendered, loop_rendered, nested_at, node_rendered,
+    pass_rendered, render_fault, rendered, slot_rendered, template_rendered, value_in, written_of
+pub from Rendering use inside_of as render_inside
 pub from Schemes use is_safe_url
 pub from Texts use all_now
 pub from Scanning use

@@ -5,7 +5,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
 from Rattle.core.specs.Sequences.Search use ends_with, starts_with
 from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_whitespace, to_ascii_lowercase
-from Rattle.core.specs.Traits.Cmp use Greater, Less, Ordering, list_cmp, nat_cmp
+from Rattle.core.specs.Traits.Cmp use Greater, Less, Ordering, bool_cmp, is_eq, list_cmp, nat_cmp
 from Rattle.core.specs.Traits.Cmp use and_then as then_by
 from Rattle.rattlebell__template.specs.Markup use line_feed_names, rawtext_names, rcdata_names
 from Rattle.rattlebell__template.specs.Results use and_then
@@ -383,9 +383,6 @@ type_discrete = hlevel (ℕ_discrete)
 pub tag_discrete : Discrete markup-tag-Tag
 tag_discrete = hlevel (ℕ_discrete)
 
-abbrev pub is_same_bool : (one other : Bool) → Bool
-is_same_bool one other = cond one other (not other)
-
 abbrev pub quoted_join : (one other : markup-tag-Part) → Option markup-tag-Part
 quoted_join (Quoted quote (markup-tag-Attribute.Url one)) other = elim other [
       Quoted other_quote attribute ↦ elim attribute [
@@ -412,7 +409,7 @@ tag_join one other =
     cond (is_same tag_discrete one other) (some one) (
     cond (
       is_same name_discrete first.name second.name
-      && is_same_bool first.is_end second.is_end
+      && is_eq (bool_cmp first.is_end second.is_end)
       && is_same type_discrete first.media_type second.media_type)
       (elim (part_join (is_in_name one.part || is_in_name other.part) first.part second.part) [
           none ↦ none

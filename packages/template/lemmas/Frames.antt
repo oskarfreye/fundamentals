@@ -1,9 +1,9 @@
 -- What the proofs of a render take of a set that is linked: the pieces of each template fit its text.
 
 from Prim.Native.Nat use ℕ
+from Rattle.rattlebell__template.specs.Frames use setting_at
 from Rattle.rattlebell__template.specs.Lemmas.Trees use each_at, extension_fits, fill_found
 from Rattle.rattlebell__template.specs.Linking use AllFit, Linked, extension_at, template_at
-from Rattle.rattlebell__template.specs.Rendering use setting_at
 from Rattle.rattlebell__template.specs.Trees use Extension, FitsContent, FitsExtension, FitsFill, Parsed, fill_of
 from Rattle.rattlebell__template.specs.Values use Datum
 from Rattle.rattlebell__template.types use tree-Fill, tree-TemplateIndex

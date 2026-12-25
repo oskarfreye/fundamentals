@@ -123,7 +123,9 @@ pub struct Template<'a> {
 impl Template<'_> {
     /// The text of the template with `values`, each escaped by its place in the HTML. A template sees
     /// each field of `values` as a name.
-    pub fn render(&self, values: &Record) -> Result<String, RenderError> {
+    pub fn render(&self, values: &Record) -> Result<String, RenderError>
+        ensures { result ≡ specs.render self.now values.now }
+    {
         render(&self.templates.linked, self.index, values)
     }
 }

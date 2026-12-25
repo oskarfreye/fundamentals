@@ -646,16 +646,18 @@ mod _ (setup : Setup) where
       and_then (read_tag_end layout.1) λ ended.
       extension_behind layout.0 (more_blocks inside (no_fills, ended.1))
 
+  -- What the first nodes of a template make: its content, or the start of one with a layout.
+  abbrev pub content_behind : nesting-Nesting → Option parse-Tag × Body → Parsing Content
+  content_behind nesting read = elim read.0 [
+        none ↦ cond (is_same_markup read.1.1.markup new_markup) (Ok (tree-Content.Page read.1.0, read.1.1))
+          (Err (fault_at setup.source UnfinishedMarkup read.1.1.position))
+      | some tag ↦ cond (is_extends tag.name && is_blank setup.source.text read.1.0)
+          (on_ok (λ it. (tree-Content.Extension it.0, it.1)) (read_extension (inside_of nesting) read.1.1))
+          (Err (unexpected tag))
+      ]
+
   abbrev pub read_content : nesting-Nesting → State → Parsing Content
-  read_content nesting state =
-      and_then ((level nesting.left).nodes ([], state)) λ read.
-      elim read.0 [
-          none ↦ cond (is_same_markup read.1.1.markup new_markup) (Ok (tree-Content.Page read.1.0, read.1.1))
-            (Err (fault_at setup.source UnfinishedMarkup read.1.1.position))
-        | some tag ↦ cond (is_extends tag.name && is_blank setup.source.text read.1.0)
-            (on_ok (λ it. (tree-Content.Extension it.0, it.1)) (read_extension (inside_of nesting) read.1.1))
-            (Err (unexpected tag))
-        ]
+  read_content nesting state = and_then ((level nesting.left).nodes ([], state)) (content_behind nesting)
 
 -- What a parser reads behind the nodes in `old_body`.
 abbrev pub ReadsNodes : (nesting : nesting-Nesting) (old_body new_body : List Node) (old new : parse-Parser)

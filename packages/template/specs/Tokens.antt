@@ -1,6 +1,6 @@
 -- The words, the symbols, the literals, and the chunks of a template. Each is read from an offset of the text, and a
--- reading answers what it read with the offset behind it, or the one fault. Only the contracts of private functions
--- write the words of this.
+-- reading answers what it read with the offset behind it, or the one fault. The law on a template without expressions
+-- names `opening`; only the contracts of private functions write the other words.
 
 from Prim.Native.Nat use suc, ℕ, ◌+◌
 from Rattle.core.specs.Sequences.Search use starts_with
