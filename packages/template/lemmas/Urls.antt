@@ -1,8 +1,8 @@
 -- Where a URL that a value stands in can lead.
 
 from Prim.Native.Nat use suc, ℕ, ◌<◌
-from Rattle.core.specs.Text.Char use to_ascii_lowercase
 from Rattle.core.specs.Lemmas.Traits.Cmp use by_bool
+from Rattle.core.specs.Text.Char use to_ascii_lowercase
 from Rattle.rattlebell__template.specs.Schemes use
     browser_scheme, first_scheme, has_safe_scheme, is_safe_url, safe_names, scheme_read, trimmed, without_breaks
 from Rattle.rattlebell__template.specs.Texts use is_text_of
@@ -12,8 +12,8 @@ from Rattle.rattlebell__url.specs.Lemmas.Laws use AllBytes, percent_decode_of_en
 from Rattle.rattlebell__url.specs.Parse use after_colon, before_colon
 from Rattle.rattlebell__url.specs.Percent use decoded, encoded
 from Rattle.rattlebell__url.types use Unreserved
-from RattleGenerated.Prelude use Ok
 from Rattle.std.specs.Collections.BTree use is_some
+from RattleGenerated.Prelude use Ok
 from native.Bool use eqb
 from std.Bool use Bool, false, true, ◌&&◌, ◌||◌
 from std.List use List, [], append-nil, append_assoc, map, ◌++◌, ◌∷◌
@@ -30,7 +30,7 @@ read_before _ [] _ is = absurd (grind only is)
 read_before read (byte ∷ rest) name is =
     grind (append_assoc, append-nil, read_before (read ++ [ to_ascii_lowercase byte ]) rest name)
 
-safe_is_known : (text name : List ℕ) → has_safe_scheme text ≡ true → first_scheme text ≡ some name
+pub safe_is_known : (text name : List ℕ) → has_safe_scheme text ≡ true → first_scheme text ≡ some name
     → is_text_of safe_names name ≡ true
 safe_is_known [] _ _ is = absurd (grind only is)
 safe_is_known (byte ∷ rest) name safe is = grind (read_before [ to_ascii_lowercase byte ] rest name)

@@ -1,6 +1,6 @@
 -- What holds of an answer, from what the answer is.
 
-from Rattle.rattlebell__template.specs.Results use OnOk
+from Rattle.rattlebell__template.specs.Results use OnOk, and_then, on_ok
 from RattleGenerated.Prelude use Err, Ok, Result
 from std.Path use subst, sym, ◌≡◌
 
@@ -20,3 +20,14 @@ pub still : {A Fault : Type 0} {Good Fine : A → Type 0} (result : Result A Fau
     → OnOk Good result → OnOk Fine result
 still (Ok it) follows is = follows it is
 still (Err _) _ _ = tt
+
+pub then_ok : {A B Fault : Type 0} {Good : A → Type 0} {Fine : B → Type 0} (first : Result A Fault)
+    (next : A → Result B Fault) → OnOk Good first → ((it : A) → Good it → OnOk Fine (next it))
+    → OnOk Fine (and_then first next)
+then_ok (Ok it) _ is follows = follows it is
+then_ok (Err _) _ _ _ = tt
+
+pub made_ok : {A B Fault : Type 0} {Good : A → Type 0} {Fine : B → Type 0} (make : A → B) (result : Result A Fault)
+    → OnOk Good result → ((it : A) → Good it → Fine (make it)) → OnOk Fine (on_ok make result)
+made_ok _ (Ok it) is follows = follows it is
+made_ok _ (Err _) _ _ = tt

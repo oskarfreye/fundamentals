@@ -1,0 +1,62 @@
+-- What the proofs of a render take of its words: one level of the nesting at a time, the passes of a loop, and the
+-- names in scope.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.core.specs.Lemmas.Traits.Cmp use by_ordering
+from Rattle.core.specs.Traits.Cmp use text_cmp
+from Rattle.rattlebell__template.specs.Frames use Around
+from Rattle.rattlebell__template.specs.Grammar use name_cmp
+from Rattle.rattlebell__template.specs.Lemmas.Values use added_at_end
+from Rattle.rattlebell__template.specs.Linking use Linked
+from Rattle.rattlebell__template.specs.Rendering use
+    Level, fields_rendered, inside_of, items_rendered, level, level_with, otherwise_in, passes_rendered
+from Rattle.rattlebell__template.specs.Values use Datum, Field, data_of, fields_of, list_of, record_of, with_field
+from Rattle.rattlebell__template.specs.Writing use Written
+from Rattle.rattlebell__template.types use nesting-Nesting, tree-Loop
+from Rattle.std.specs.Collections.BTree use Ascends, both_now
+from Rattle.std.specs.Collections.Merging use inserted
+from RattleOwnership.References use RefValue
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond
+from std.List use List, [], map, ◌++◌, ◌∷◌
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+mod _ (set : Linked) where
+  pub walk_opens : (nesting : nesting-Nesting)
+      → level set nesting.left ≡ level_with set nesting.left (inside_of set nesting)
+  unfolding level
+  walk_opens nesting = by_left nesting.left where
+    by_left : (left : ℕ) → level set left ≡ level_with set left (inside_of set (record { left = left }))
+    by_left zero = refl
+    by_left (suc _) = refl
+
+  mod _ (around : Around) (level : Level) (offset : ℕ) (loop : tree-Loop Datum) where
+    pub list_passes : (items : List Datum) (before : Written)
+        → passes_rendered set around level offset loop (list_of items) before
+          ≡ cond (eqb (length items) 0) (level.body around (otherwise_in loop) before)
+            (items_rendered set around level offset loop 0 (data_of items) before)
+    list_passes [] _ = refl
+    list_passes (_ ∷ _) _ = grind only
+
+    pub record_passes : (all : List Field) (before : Written)
+        → passes_rendered set around level offset loop (record_of all) before
+          ≡ cond (eqb (length all) 0) (level.body around (otherwise_in loop) before)
+            (fields_rendered set around level offset loop (fields_of all) before)
+    record_passes [] _ = refl
+    record_passes (_ ∷ _) _ = grind only
+
+-- The names in scope are borrowed, and so are their values.
+pub borrowed_with : (name : RefValue (List ℕ)) (it : RefValue Datum) (all : List (RefValue (List ℕ) × RefValue Datum))
+    → map both_now (inserted name_cmp all (name, it)) ≡ with_field name.now it.now (map both_now all)
+borrowed_with _ _ [] = refl
+borrowed_with name it (first ∷ rest) =
+    by_ordering (text_cmp name.now first.0.now) (λ e. grind only e) (λ e. grind only e)
+      (λ e. grind only (e, borrowed_with name it rest))
+
+-- A name that comes after all others goes to the end.
+pub borrowed_at_end : (before : List (RefValue (List ℕ) × RefValue Datum)) (name : RefValue (List ℕ))
+    (it : RefValue Datum) (rest : List Field) → Ascends text_cmp (map both_now before ++ (name.now, it.now) ∷ rest)
+    → map both_now (inserted name_cmp before (name, it)) ≡ map both_now before ++ [ (name.now, it.now) ]
+borrowed_at_end before name it rest ascends =
+    borrowed_with name it before ∙ added_at_end (map both_now before) name.now it.now rest ascends

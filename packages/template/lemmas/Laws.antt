@@ -13,6 +13,12 @@ pub from Rattle.rattlebell__template.specs.Lemmas.Equality use
 -- the count of `templates_depth`, which leaves out a `fill` tag and parentheses.
 pub from Rattle.rattlebell__template.specs.Lemmas.Sets use Keeps, parse_keeps
 
+-- What a render keeps to: no text is longer than `max_output`, and no render takes more steps than `max_steps`.
+pub from Rattle.rattlebell__template.specs.Lemmas.Metering use render_keeps_limits
+
+-- A template that was parsed in a set and opens no value, no tag, and no comment gives its own text.
+pub from Rattle.rattlebell__template.specs.Lemmas.Plain use HasNoOpening, own_text_stays
+
 -- ---- The escaping of a value
 
 -- `Free marks text` says that `text` holds none of `marks`. `escaped html_escapes` is the text of a value in HTML,

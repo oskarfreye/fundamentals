@@ -4,7 +4,7 @@
 //! a literal of the template, or from one of the two booleans.
 
 use std::cmp::Ordering;
-use std::lang::rust::native::{BTreeMap, PartialEq};
+use std::lang::rust::native::{BTreeMap, Ord, PartialEq, PartialOrd};
 use std::marker::Model;
 use std::rc::Rc;
 
@@ -24,7 +24,9 @@ pub struct Fault {
 
 impl Fault {
     /// Whether the fault says that something is absent, so a `??` answers its right side.
-    fn is_absence(&self) -> bool {
+    fn is_absence(&self) -> bool
+        ensures { result ≡ specs.is_absence self.now }
+    {
         matches!(
             self.kind,
             RenderErrorKind::UnknownName { .. }
@@ -60,14 +62,16 @@ impl<'a> Model for Binding<'a> {
 }
 
 impl Scope<'_> {
-    fn find(&self, name: &str) -> Option<&Value> {
+    fn find(&self, name: &str) -> Option<&Value>
+        ensures { specs.seen result ≡ specs.value_of name.now (specs.scope_of self.now) }
+    {
         let mut binding = &self.binding;
         while let Some(pass) = binding {
-            if pass.item.0 == name {
+            if pass.item.0.eq(name) {
                 return Some(pass.item.1);
             }
             match &pass.key {
-                Some((key, value)) if *key == name => return Some(value),
+                Some((key, value)) if key.eq(name) => return Some(value),
                 _ => {}
             }
             binding = &pass.outside;
@@ -82,7 +86,12 @@ pub fn evaluate<'a>(
     scope: &'a Scope<'_>,
     nesting: Nesting,
     meter: &mut Meter,
-) -> Result<&'a Value, Fault> {
+) -> Result<&'a Value, Fault>
+    ensures {
+        (specs.value_or_fault result, meter.new)
+        ≡ specs.evaluate (specs.scope_of scope.now) nesting.left expression.now meter.old
+    }
+{
     let fault = |kind: RenderErrorKind| Fault { offset: expression.offset, kind };
     meter.step().map_err(fault)?;
     match &expression.kind {
@@ -135,7 +144,9 @@ pub fn evaluate<'a>(
 }
 
 /// Whether a condition with this value holds.
-pub fn is_true(value: &Value) -> bool {
+pub fn is_true(value: &Value) -> bool
+    ensures { result ≡ specs.is_true value.now }
+{
     match value {
         Value::Null => false,
         Value::Bool(value) => *value,
@@ -153,7 +164,12 @@ fn evaluate_nested<'a>(
     scope: &'a Scope<'_>,
     nesting: Nesting,
     meter: &mut Meter,
-) -> Result<&'a Value, Fault> {
+) -> Result<&'a Value, Fault>
+    ensures {
+        (specs.value_or_fault result, meter.new)
+        ≡ specs.evaluate_inside (specs.scope_of scope.now) nesting expression.now meter.old
+    }
+{
     match nesting.deeper() {
         Some(inside) => evaluate(expression, scope, inside, meter),
         None => Err(Fault { offset: expression.offset, kind: RenderErrorKind::DepthLimit }),
@@ -167,7 +183,12 @@ fn look_up<'a>(
     scope: &'a Scope<'_>,
     nesting: Nesting,
     meter: &mut Meter,
-) -> Result<&'a Value, Fault> {
+) -> Result<&'a Value, Fault>
+    ensures {
+        (specs.value_or_fault result, meter.new)
+        ≡ specs.looked_up (specs.evaluate_inside (specs.scope_of scope.now) nesting) value.now step.now meter.old
+    }
+{
     let found = match &step.kind {
         StepKind::Field(name) => field(value, name),
         StepKind::Index(index) => item(value, evaluate_nested(index, scope, nesting, meter)?),
@@ -175,7 +196,9 @@ fn look_up<'a>(
     found.map_err(|kind| Fault { offset: step.offset, kind })
 }
 
-fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, RenderErrorKind> {
+fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, RenderErrorKind>
+    ensures { specs.value_or_fault result ≡ specs.field_of value.now name.now }
+{
     match value {
         Value::Record(record) => match record.get(name) {
             Some(field) => Ok(field),
@@ -185,10 +208,15 @@ fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, RenderErrorKind>
     }
 }
 
-fn item<'a>(value: &'a Value, index: &Value) -> Result<&'a Value, RenderErrorKind> {
+fn item<'a>(value: &'a Value, index: &Value) -> Result<&'a Value, RenderErrorKind>
+    ensures { specs.value_or_fault result ≡ specs.item_of value.now index.now }
+{
     let found = match (value, index) {
         (Value::List(items), Value::Number(number)) if !number.is_f64() => match number.as_u64() {
-            Some(position) => usize::try_from(position).ok().and_then(|position| items.get(position)),
+            Some(position) => match usize::try_from(position) {
+                Ok(position) => items.get(position),
+                Err(_) => None,
+            },
             None => None,
         },
         (Value::Record(record), Value::Text(name)) => record.get(name),
@@ -203,29 +231,33 @@ fn item<'a>(value: &'a Value, index: &Value) -> Result<&'a Value, RenderErrorKin
     }
 }
 
-fn boolean(value: bool) -> &'static Value {
+fn boolean(value: bool) -> &'static Value
+    ensures { result.now ≡ specs.boolean value }
+{
     if value { &Value::Bool(true) } else { &Value::Bool(false) }
 }
 
 /// Whether the comparison of two values holds, or `None` when the operator takes no two values of
 /// their kinds.
-fn holds(comparison: Comparison, left: &Value, right: &Value) -> Option<bool> {
+fn holds(comparison: Comparison, left: &Value, right: &Value) -> Option<bool>
+    ensures { result ≡ specs.holds comparison left.now right.now }
+{
     if let (Value::Number(left), Value::Number(right)) = (left, right) {
         let order = compare(*left, *right)?;
         return Some(match comparison {
-            Comparison::Equal => order == Ordering::Equal,
-            Comparison::NotEqual => order != Ordering::Equal,
-            Comparison::Less => order == Ordering::Less,
-            Comparison::LessOrEqual => order != Ordering::Greater,
-            Comparison::Greater => order == Ordering::Greater,
-            Comparison::GreaterOrEqual => order != Ordering::Less,
+            Comparison::Equal => order.is_eq(),
+            Comparison::NotEqual => order.is_ne(),
+            Comparison::Less => order.is_lt(),
+            Comparison::LessOrEqual => order.is_le(),
+            Comparison::Greater => order.is_gt(),
+            Comparison::GreaterOrEqual => order.is_ge(),
         });
     }
     let is_equal = match (left, right) {
         (Value::Null, Value::Null) => true,
         (Value::Null, _) | (_, Value::Null) => false,
-        (Value::Bool(left), Value::Bool(right)) => left == right,
-        (Value::Text(left), Value::Text(right)) => left == right,
+        (Value::Bool(left), Value::Bool(right)) => *left == *right,
+        (Value::Text(left), Value::Text(right)) => left.eq(right),
         _ => return None,
     };
     match comparison {
@@ -236,7 +268,9 @@ fn holds(comparison: Comparison, left: &Value, right: &Value) -> Option<bool> {
 }
 
 /// The order of two numbers by value, exactly. A number is finite, so there is always one.
-fn compare(left: Number, right: Number) -> Option<Ordering> {
+fn compare(left: Number, right: Number) -> Option<Ordering>
+    ensures { result ≡ specs.compared_numbers left right }
+{
     match (integer(left), integer(right)) {
         (Some(left), Some(right)) => Some(left.cmp(&right)),
         (Some(integer), None) => compare_with_float(integer, right.as_f64()),
@@ -248,7 +282,9 @@ fn compare(left: Number, right: Number) -> Option<Ordering> {
 /// The order of an `integer` of a `Number` and a finite `float`. The nearest float of the integer lies
 /// on the same side of `float` as the integer does, unless it is `float`; then `float` is an integer
 /// too, of at most 2^64, which an `i128` holds exactly.
-fn compare_with_float(integer: i128, float: f64) -> Option<Ordering> {
+fn compare_with_float(integer: i128, float: f64) -> Option<Ordering>
+    ensures { result ≡ specs.compared_with_float integer float }
+{
     match (integer as f64).partial_cmp(&float)? {
         Ordering::Equal => Some(integer.cmp(&(float as i128))),
         order => Some(order),
@@ -256,7 +292,9 @@ fn compare_with_float(integer: i128, float: f64) -> Option<Ordering> {
 }
 
 /// The number as an integer wide enough for each one it can hold, or `None` for a float.
-fn integer(number: Number) -> Option<i128> {
+fn integer(number: Number) -> Option<i128>
+    ensures { result ≡ specs.integer number }
+{
     match number.as_i64() {
         Some(value) => Some(value as i128),
         None => number.as_u64().map(|value| value as i128),

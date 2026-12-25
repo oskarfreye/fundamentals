@@ -3,13 +3,22 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Render ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
+from Rattle.core.specs.Traits.Cmp use text_cmp
+from Rattle.core.specs.Traits.Iterator.Counted use IsExact
 use Rattle.rattlebell__template.crate.given as given
+from Rattle.rattlebell__template.specs.Evaluating use scope_of
+from Rattle.rattlebell__template.specs.Frames use around_of, callers, setting_at
 from Rattle.rattlebell__template.specs.Lemmas.Sizes use size_at
-from Rattle.rattlebell__template.specs.Linking use IsOf
-from Rattle.rattlebell__template.specs.Rendering use callers, setting_at
-from Rattle.rattlebell__template.specs.Trees use FitBranches, FitNodes
-from Rattle.rattlebell__template.types use nesting-Nesting
+from Rattle.rattlebell__template.specs.Linking use IsOf, layouts_on, to_come
+from Rattle.rattlebell__template.specs.Rendering use
+    arguments_given, asked_for, body_rendered, branches_rendered, fields_rendered, items_rendered, level, name_of,
+    nearest_fill, written_of
+from Rattle.rattlebell__template.specs.Trees use FitBranches, FitNodes, Node
+from Rattle.rattlebell__template.specs.Values use Datum, data_of, fields_of
+from Rattle.rattlebell__template.types use nesting-Nesting, tree-Branch, tree-Branch-list-back, tree-Node-list-back
+from Rattle.std.specs.Collections.BTree use Ascends, both_now
 from native.List use length
+from std.List use List, [], map, ◌++◌
 from std.Path use ◌≡◌
 
 abbrev at : nesting-Nesting → (place : ℕ) → ℕ
@@ -46,34 +55,87 @@ render-impl-Render-run_loop-size _ _ _ _ nesting = at nesting 3
 abbrev pub render-impl-Render-render_component-size {𝓁} : given.render-impl-Render-render_component-size-type {𝓁}
 render-impl-Render-render_component-size _ _ _ nesting = at nesting 3
 
+abbrev pub render-render {𝓁} : given.render-render-given {𝓁, _}
+render-render = record {
+  -- The names so far and the fields left are those of the record.
+  loop-name = λ now.
+      IsExact now.name-iterator × (map both_now now.names ++ now.name-iterator.left ≡ now.values.now)
+      × Ascends text_cmp now.values.now;
+}
+
 abbrev pub render-impl-Render-render_template {𝓁} : given.render-impl-Render-render_template-given {𝓁, _}
 render-impl-Render-render_template = record {
-  loop-set = λ now. IsOf now.args.self.old.set.now now.frame.template × now.nesting.left ≤ now.args.nesting.left;
+  -- What the walk gives from the template it has come to is what it gives from the one that was asked for.
+  loop-set = λ now.
+      let set = now.args.self.old.set.now in
+      let asked = asked_for now.args.asked (scope_of now.args.scope) (callers now.args.caller) in
+      let before = written_of now.args.self.old in
+      IsOf set now.frame.template × now.nesting.left ≤ now.args.nesting.left
+      × ((level set now.args.nesting.left).outermost asked before
+        ≡ (level set now.nesting.left).outermost (around_of now.frame) before);
   loop-set-measure = λ now. now.nesting.left;
 }
 
 abbrev pub render-impl-Render-render_body {𝓁} : given.render-impl-Render-render_body-given {𝓁, _}
 render-impl-Render-render_body = record {
   loop-node = λ now.
+      let set = now.args.self.old.set.now in
+      let rendered = λ (body : List Node). body_rendered set now.nesting.left (around_of now.frame.now) body in
       (now.self.old.set ≡ now.args.self.old.set)
-      × FitNodes (setting_at now.args.self.old.set.now now.frame.now.template) now.node-iterator;
+      × FitNodes (setting_at set now.frame.now.template) now.node-iterator
+      × (rendered now.body.now (written_of now.args.self.old)
+        ≡ rendered now.node-iterator (written_of now.self.old));
 }
 
 abbrev pub render-impl-Render-render_node {𝓁} : given.render-impl-Render-render_node-given {𝓁, _}
 render-impl-Render-render_node = record {
   loop-branch = λ now.
+      let set = now.args.self.old.set.now in
+      let rendered = λ (branches : List (tree-Branch Datum)).
+        branches_rendered set (around_of now.frame.now) (level set now.inside.left)
+          (tree-Branch-list-back Datum branches) (tree-Node-list-back Datum now.otherwise.now) in
       (now.self.old.set ≡ now.args.self.old.set)
-      × FitBranches (setting_at now.args.self.old.set.now now.frame.now.template) now.branch-iterator;
+      × FitBranches (setting_at set now.frame.now.template) now.branch-iterator
+      × (rendered now.branches.now (written_of now.self-initial.old)
+        ≡ rendered now.branch-iterator (written_of now.self.old));
 }
 
 abbrev pub render-impl-Render-run_loop {𝓁} : given.render-impl-Render-run_loop-given {𝓁, _}
 render-impl-Render-run_loop = record {
-  loop-index = λ now. now.self.old.set ≡ now.args.self.old.set;
-  loop-name = λ now. now.self.old.set ≡ now.args.self.old.set;
+  loop-index = λ now.
+      let set = now.args.self.old.set.now in
+      let left = now.index-iterator in
+      let rendered =
+        items_rendered set (around_of now.frame.now) (level set now.nesting.left) now.offset now.pass.now in
+      (now.self.old.set ≡ now.args.self.old.set)
+      × (left.count + length left.source ≡ length now.items.now)
+      × (rendered 0 (data_of now.items.now) (written_of now.self-initial.old)
+        ≡ rendered left.count (data_of left.source) (written_of now.self.old));
+  loop-name = λ now.
+      let set = now.args.self.old.set.now in
+      let rendered =
+        fields_rendered set (around_of now.frame.now) (level set now.nesting.left) now.offset now.pass.now in
+      (now.self.old.set ≡ now.args.self.old.set) × IsExact now.name-iterator
+      × (rendered (fields_of now.record.now) (written_of now.self-initial.old)
+        ≡ rendered (fields_of now.name-iterator.left) (written_of now.self.old));
 }
 
 abbrev pub render-impl-Render-render_block {𝓁} : given.render-impl-Render-render_block-given {𝓁, _}
-render-impl-Render-render_block = record { loop-template = λ now. now.template-iterator.set ≡ now.args.self.old.set }
+render-impl-Render-render_block = record {
+  loop-template = λ now.
+      let set = now.args.self.old.set.now in
+      let nearest = nearest_fill set (name_of now.hole.now) now.frame.now.template in
+      (now.template-iterator.set ≡ now.args.self.old.set)
+      × (nearest (to_come now.template-iterator)
+        ≡ nearest (layouts_on set.limits.max_depth set.templates now.frame.now.asked));
+}
 
 abbrev pub render-impl-Render-render_component {𝓁} : given.render-impl-Render-render_component-given {𝓁, _}
-render-impl-Render-render_component = record { loop-name = λ now. now.self.old.set ≡ now.args.self.old.set }
+render-impl-Render-render_component = record {
+  loop-name = λ now.
+      let set = now.args.self.old.set.now in
+      let given = arguments_given set (around_of now.frame.now) (level set now.nesting.left) in
+      (now.self.old.set ≡ now.args.self.old.set)
+      × (given now.fields_of-call.arguments [] (written_of now.args.self.old)
+        ≡ given now.name-iterator (map both_now now.names) (written_of now.self.old));
+}

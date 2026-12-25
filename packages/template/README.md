@@ -21,6 +21,9 @@ brings the text of each template and sends the page.
 - `parse` and `parse_with` answer exactly what `specs/Sets.antt` says: each text read by the grammar of
   `specs/Tokens.antt`, `specs/Expressions.antt`, and `specs/Grammar.antt`, the templates checked against each other, or
   the first fault with its position. `Templates::get` answers the template of a name, or `None`.
+- `Template::render` answers exactly what `specs/Rendering.antt` says: the nodes of the template walked in their order,
+  with its layouts, includes, components, and fills, each expression worth what `specs/Evaluating.antt` says, each text
+  and each value handed to the writer at its place, or the first fault with its position.
 - The scanner, which follows the HTML, and the writer do exactly what `specs/Scanning.antt` and `specs/Writing.antt`
   say: which place a value stands in, which places are refused, and what is written for a value at its place.
 
@@ -32,12 +35,15 @@ brings the text of each template and sends the page.
 - A set that was parsed holds its texts as they were given. Each is found by its name, and no other name finds one.
   Nothing in it is nested deeper than `max_depth`, by the count of `templates_depth` in `specs/Depths.antt`, which leaves
   out a `fill` tag and parentheses. A `ParseError` stands in one of the templates that were given.
+- A render answers no text longer than `max_output`, and takes no more steps than `max_steps`.
+- A template that was parsed in a set and holds no `{{`, `{%`, or `{#` gives its own text, whatever the values are, if
+  `max_steps` is not zero and the text is not longer than `max_output`.
 - The text of a value that is no `Html` holds no `<`, `>`, `"`, or `'` once it is escaped for HTML, and the JSON of a
   value holds no `<`, `>`, or `&`.
 - A value that is a whole URL has one of the four schemes or none, or it leads nowhere. After the start of a URL it is
   one component, which decodes to the text of the value.
 
-Two more laws speak of the private types of the scanner and the writer, so they stand in files of `lemmas/` that may
+Three more laws speak of the private types of the scanner and the writer, so they stand in files of `lemmas/` that may
 change with those:
 
 - The scanner lets a value stand only where a browser is in a state of its place, by the tokenizer of the HTML standard,
@@ -48,12 +54,14 @@ change with those:
   (`References.antt`). A carriage return and a U+0000 come back as something else, a line feed that starts a value right
   after a carriage return is read as one with it, and an `Html` that ends in an open character reference changes how the
   text after it is read.
+- A URL that holds a value has one of the four schemes or none, wherever the values stand in it, or it starts with the
+  URL that replaces an unsafe one (`UrlPieces.antt`). The law follows one way through the branches of a template, and
+  leaves out static text with a `&`.
 
-Not proven: what `render` answers, so also that it hands every text and value to the writer, which is tested; that the
-grammar in `specs/` says what "The language" and "Places" say below, that `specs/Markup.antt`, `specs/References.antt`,
-and `specs/Schemes.antt` say what the standards say, and that `url_names` in `specs/Scanning.antt` lists the attributes
-that hold a URL, all of which a reader has to compare; the text of `Debug`; any text for a hole with options such as
-`{:>60}`; and that the memory and the stack suffice.
+Not proven: that the grammar, the evaluation, and the walk in `specs/` say what "The language" and "Places" say below,
+that `specs/Markup.antt`, `specs/References.antt`, and `specs/Schemes.antt` say what the standards say, and that
+`url_names` in `specs/Scanning.antt` lists the attributes that hold a URL, all of which a reader has to compare; the
+text of `Debug`; any text for a hole with options such as `{:>60}`; and that the memory and the stack suffice.
 
 ## Example
 

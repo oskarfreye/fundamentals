@@ -1,0 +1,53 @@
+-- What an expression gives, one level of nesting at a time, and the items of a list.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.core.specs.Traits.Cmp use text_cmp
+from Rattle.rattlebell__template.specs.Evaluating use
+    Scope, datum_at, evaluate, evaluate_inside, evaluated, field_named, too_deep
+from Rattle.rattlebell__template.specs.Expressions use Expression
+from Rattle.rattlebell__template.specs.Limits use deeper
+from Rattle.rattlebell__template.specs.Values use Datum, Field, data_of, fields_of, named
+from Rattle.rattlebell__template.types use meter-Meter, nesting-Nesting
+from Rattle.std.specs.Collections.BTree use both_now, lookup
+from RattleOwnership.References use RefValue
+from native.List use get_elem?
+from std.List use List, [], map, ◌∷◌
+from std.Option use map as map_option, none, some
+from std.Path use refl, ◌≡◌
+
+mod _ (scope : Scope) where
+  pub evaluate_is : (nesting : nesting-Nesting) (expression : Expression) (meter : meter-Meter)
+      → evaluate scope nesting.left expression meter ≡ evaluated (evaluate_inside scope nesting) scope expression meter
+  unfolding evaluate evaluate_inside
+  evaluate_is nesting expression meter = by_left nesting.left
+    where
+    by_left : (left : ℕ) → evaluate scope left expression meter
+        ≡ evaluated (evaluate_inside scope (record { left = left })) scope expression meter
+    by_left zero = refl
+    by_left (suc _) = refl
+
+  pub inside_is : (nesting inner : nesting-Nesting) (expression : Expression) (meter : meter-Meter)
+      → deeper nesting ≡ some inner
+      → evaluate_inside scope nesting expression meter ≡ evaluate scope inner.left expression meter
+  unfolding evaluate_inside
+  inside_is nesting inner expression meter is = grind only (is)
+
+  pub inside_too_deep : (nesting : nesting-Nesting) (expression : Expression) (meter : meter-Meter)
+      → deeper nesting ≡ none → evaluate_inside scope nesting expression meter ≡ too_deep expression meter
+  unfolding evaluate_inside
+  inside_too_deep nesting expression meter is = grind only (is)
+
+pub item_at : (all : List Datum) (index : ℕ) → datum_at (data_of all) index ≡ get_elem? all index
+item_at [] _ = refl
+item_at (_ ∷ _) zero = refl
+item_at (_ ∷ rest) (suc index) = item_at rest index
+
+pub field_is_named : (name : List ℕ) (all : List Field) → field_named name (fields_of all) ≡ named name all
+field_is_named _ [] = refl
+field_is_named name (_ ∷ rest) = grind only (field_is_named name rest)
+
+-- The names outside every loop are borrowed, and so are their values.
+pub borrowed_is_named : (name : List ℕ) (all : List (RefValue (List ℕ) × RefValue Datum))
+    → named name (map both_now all) ≡ map_option (λ it. it.now) (lookup (λ key. text_cmp name key.now) all)
+borrowed_is_named _ [] = refl
+borrowed_is_named name (_ ∷ rest) = grind only (borrowed_is_named name rest)

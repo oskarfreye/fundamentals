@@ -1,0 +1,216 @@
+-- Where a URL can lead that static text and values make up together, on one way through the branches of a template.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Lemmas.Traits.Cmp use by_bool
+from Rattle.rattlebell__template.specs.Lemmas.Results use made_ok, still, then_ok
+from Rattle.rattlebell__template.specs.Lemmas.Schemes use is_safe_from, scheme_reads_on
+from Rattle.rattlebell__template.specs.Lemmas.Urls use is_component, part_is_component, safe_is_known
+from Rattle.rattlebell__template.specs.Results use OnOk, and_then, on_ok
+from Rattle.rattlebell__template.specs.Scanning use is_unsafe, new_url, scheme_after, url_after, url_place
+from Rattle.rattlebell__template.specs.Schemes use browser_scheme, is_safe_url, safe_names, trimmed, without_breaks
+from Rattle.rattlebell__template.specs.Texts use is_text_of
+from Rattle.rattlebell__template.specs.Writing use linked_url, unsafe_url
+from Rattle.rattlebell__template.types use
+    Other, Settled, Unknown, Unsafe, UrlPart, error-UnsafePlace, markup-place-Place, markup-url-Url, scheme-Scheme
+from Rattle.rattlebell__url.specs.Lemmas.Laws use AllBytes
+from Rattle.rattlebell__url.specs.Parse use after_colon, before_colon
+from Rattle.rattlebell__url.specs.Percent use encoded
+from Rattle.rattlebell__url.types use Unreserved
+from Rattle.std.specs.Collections.BTree use is_some
+from RattleGenerated.Prelude use Ok, Result
+from native.Bool use eqb, leb
+from package.text.TextBytes use bytes
+from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use none, some
+from std.Path use refl, subst, sym, ◌≡◌
+
+-- ---- What a value leaves
+
+-- No scheme ends in the text: a `/`, a `?`, or a `#` comes before any colon, or there is no colon.
+abbrev ends_none : (text : List ℕ) → Bool
+ends_none = is_safe_from Unknown
+
+-- A component goes on in the first part of a URL and ends no scheme in it.
+past_component : (text rest : List ℕ) → is_component text ≡ true → ends_none rest ≡ true
+    → ends_none (text ++ rest) ≡ true
+past_component [] _ _ none_ends = none_ends
+past_component (byte ∷ text) rest part none_ends = grind (past_component text rest)
+
+part_is_safe : (scheme : scheme-Scheme) (text rest : List ℕ) → is_component text ≡ true → ends_none rest ≡ true
+    → is_unsafe scheme ≡ false → scheme ≢ scheme-Scheme.Start → is_safe_from scheme (text ++ rest) ≡ true
+part_is_safe scheme-Scheme.Start _ _ _ _ _ no_start = absurd (no_start refl)
+part_is_safe (scheme-Scheme.Literal _) text rest part none_ends _ _ = grind (past_component text rest part none_ends)
+part_is_safe Other text rest part none_ends _ _ = past_component text rest part none_ends
+part_is_safe Unknown text rest part none_ends _ _ = past_component text rest part none_ends
+part_is_safe Settled _ _ _ _ _ _ = refl
+part_is_safe Unsafe _ _ _ _ safe _ = absurd (grind only safe)
+
+-- What ends a scheme in a text still ends it before a text that ends none.
+same_scheme : (text rest : List ℕ) → ends_none rest ≡ true
+    → (is_some (after_colon (without_breaks (text ++ rest))) ≡ is_some (after_colon (without_breaks text)))
+      × (is_some (after_colon (without_breaks text)) ≡ true
+        → before_colon (without_breaks (text ++ rest)) ≡ before_colon (without_breaks text))
+same_scheme [] rest none_ends = grind
+same_scheme (byte ∷ text) rest none_ends =
+    let (same, front) = same_scheme text rest none_ends in
+    (grind only same, λ found. grind only (same, front, found))
+
+-- The controls and spaces before a text end no scheme.
+ends_none_trimmed : (rest : List ℕ) → ends_none rest ≡ true → ends_none (trimmed rest) ≡ true
+ends_none_trimmed [] _ = refl
+ends_none_trimmed (byte ∷ rest) none_ends = grind (ends_none_trimmed rest)
+
+safe_url_stays : (text rest : List ℕ) → is_safe_url text ≡ true → ends_none rest ≡ true
+    → is_safe_url (text ++ rest) ≡ true
+safe_url_stays [] rest _ none_ends = grind (ends_none_trimmed rest none_ends)
+safe_url_stays (byte ∷ text) rest safe none_ends =
+    by_bool (leb byte 0x20) (λ blank. grind only (blank, safe, safe_url_stays text rest, none_ends))
+      (λ begins. grind (begins, safe, same_scheme (byte ∷ text) rest none_ends))
+
+unsafe_url_leads : (rest : List ℕ) → browser_scheme (unsafe_url ++ rest) ≡ some (bytes "about")
+unsafe_url_leads _ = refl
+
+-- ---- Static text and values, in their order
+
+-- What an attribute with a URL holds on one way through the branches: static text, and the texts of values.
+pub data Piece : Type 0 where
+  static : (written : List ℕ) → Piece
+  value : (its_text : List ℕ) → Piece
+
+-- The URL past a static text, or where the scanner refuses it.
+abbrev pub url_past : markup-url-Url → (written : List ℕ) → Result markup-url-Url error-UnsafePlace
+url_past url [] = Ok url
+url_past url (byte ∷ rest) = and_then (url_after url byte) λ next. url_past next rest
+
+-- What the writer writes for a value at its place in a URL, before it is escaped for HTML.
+abbrev pub url_written : markup-place-Place → (its_text : List ℕ) → List ℕ
+url_written markup-place-Place.Url its_text = linked_url its_text
+url_written _ its_text = encoded Unreserved its_text
+
+-- The whole URL, if the scanner lets every value stand where it does.
+abbrev pub url_of : markup-url-Url → List Piece → Result (List ℕ) error-UnsafePlace
+url_of _ [] = Ok []
+url_of url (static written ∷ rest) =
+    and_then (url_past url written) λ next. on_ok (λ it. written ++ it) (url_of next rest)
+url_of url (value its_text ∷ rest) =
+    and_then (url_place url) λ placed. on_ok (λ it. url_written placed.0 its_text ++ it) (url_of placed.1 rest)
+
+abbrev pub has_value : List Piece → Bool
+has_value [] = false
+has_value (static _ ∷ rest) = has_value rest
+has_value (value _ ∷ _) = true
+
+abbrev pub holds_no_ampersand : List ℕ → Bool
+holds_no_ampersand [] = true
+holds_no_ampersand (byte ∷ rest) = not (eqb byte 0x26) && holds_no_ampersand rest
+
+-- The static text holds no character reference, and the values are texts.
+abbrev pub ArePlain : List Piece → Type 0
+ArePlain [] = Unit {0}
+ArePlain (static written ∷ rest) = (holds_no_ampersand written ≡ true) × ArePlain rest
+ArePlain (value its_text ∷ rest) = AllBytes its_text × ArePlain rest
+
+-- ---- The walk
+
+abbrev at_scheme : scheme-Scheme → markup-url-Url
+at_scheme scheme = record { possibilities = [ record { scheme = scheme; colon_name_length = none } ] }
+
+-- A value stands before, or the scheme has ended.
+abbrev is_bound : scheme-Scheme → Bool
+is_bound Unknown = true
+is_bound Settled = true
+is_bound _ = false
+
+-- A text that goes on after what `scheme` has read leads somewhere safe, or to the URL that replaces an unsafe one.
+abbrev Leads : scheme-Scheme → (text : List ℕ) → Type 0
+Leads scheme text = (is_safe_from scheme text ≡ true)
+    ⊎ ((scheme ≡ scheme-Scheme.Start) × (browser_scheme text ≡ some (bytes "about")))
+
+one_byte : (scheme : scheme-Scheme) (byte : ℕ) → eqb byte 0x26 ≡ false
+    → OnOk (λ next. (next ≡ at_scheme (scheme_after scheme byte))
+        × (is_bound scheme ≡ true → is_bound (scheme_after scheme byte) ≡ true)) (url_after (at_scheme scheme) byte)
+one_byte scheme byte plain = grind
+
+leads_back : (scheme : scheme-Scheme) (byte : ℕ) (text : List ℕ) → Leads (scheme_after scheme byte) text
+    → Leads scheme (byte ∷ text)
+leads_back scheme byte text (inl safe) = inl (grind only (scheme_reads_on scheme byte text, safe))
+leads_back scheme byte text (inr (start, leads)) = inr (grind)
+
+-- Past a static text, what the rest leads to is what all of it leads to.
+abbrev Follows : (scheme : scheme-Scheme) (written : List ℕ) → markup-url-Url → Type 0
+Follows scheme written next =
+    (end : scheme-Scheme) × (next ≡ at_scheme end) × (is_bound scheme ≡ true → is_bound end ≡ true)
+      × ((text : List ℕ) → Leads end text → Leads scheme (written ++ text))
+
+static_follows : (scheme : scheme-Scheme) (written : List ℕ) → holds_no_ampersand written ≡ true
+    → OnOk (Follows scheme written) (url_past (at_scheme scheme) written)
+static_follows scheme [] _ = (scheme, refl, (λ bound. bound), λ _ leads. leads)
+static_follows scheme (byte ∷ rest) plain =
+    then_ok (url_after (at_scheme scheme) byte) _ (one_byte scheme byte (grind only plain)) λ next (is, bound).
+    subst (λ url. OnOk (Follows scheme (byte ∷ rest)) (url_past url rest)) (sym is)
+      (still {Good = Follows (scheme_after scheme byte) rest} _ (λ last (end, ends, still_bound, leads).
+          (end, ends, (λ holds. still_bound (bound holds)),
+            λ text on. leads_back scheme byte (rest ++ text) (leads text on)))
+        (static_follows (scheme_after scheme byte) rest (grind only plain)))
+
+-- A value leaves what follows it no scheme to end.
+abbrev Leaves : (scheme : scheme-Scheme) (its_text : List ℕ) → markup-place-Place × markup-url-Url → Type 0
+Leaves scheme its_text placed =
+    (end : scheme-Scheme) × (placed.1 ≡ at_scheme end) × (is_bound end ≡ true)
+      × ((text : List ℕ) → Leads end text → Leads scheme (url_written placed.0 its_text ++ text))
+
+past_part : (scheme : scheme-Scheme) (its_text : List ℕ) → AllBytes its_text → is_unsafe scheme ≡ false
+    → scheme ≢ scheme-Scheme.Start → Leaves scheme its_text (UrlPart, at_scheme Unknown)
+past_part scheme its_text are safe no_start = (Unknown, refl, refl, by_text)
+  where
+    by_text : (text : List ℕ) → Leads Unknown text → Leads scheme (encoded Unreserved its_text ++ text)
+    by_text text (inr (start, _)) = absurd (grind only start)
+    by_text text (inl none_ends) = inl (part_is_safe scheme (encoded Unreserved its_text) text
+      (part_is_component its_text are) none_ends safe no_start)
+
+value_leads : (scheme : scheme-Scheme) (its_text : List ℕ) → AllBytes its_text
+    → OnOk (Leaves scheme its_text) (url_place (at_scheme scheme))
+value_leads Unsafe _ _ = tt
+value_leads Settled _ _ = (Settled, refl, refl, λ _ _. inl refl)
+value_leads scheme-Scheme.Start its_text _ = (Unknown, refl, refl, by_text)
+  where
+    by_text : (text : List ℕ) → Leads Unknown text → Leads scheme-Scheme.Start (linked_url its_text ++ text)
+    by_text text (inr (start, _)) = absurd (grind only start)
+    by_text text (inl none_ends) = by_bool (is_safe_url its_text)
+      (λ safe. inl (grind only (safe, safe_url_stays its_text text safe none_ends)))
+      (λ unsafe. inr (refl, grind only (unsafe, unsafe_url_leads text)))
+value_leads (scheme-Scheme.Literal name) its_text are =
+    past_part (scheme-Scheme.Literal name) its_text are refl λ is. absurd (grind only is)
+value_leads Other its_text are = past_part Other its_text are refl λ is. absurd (grind only is)
+value_leads Unknown its_text are = past_part Unknown its_text are refl λ is. absurd (grind only is)
+
+all_lead : (scheme : scheme-Scheme) (pieces : List Piece) → ArePlain pieces
+    → (is_bound scheme || has_value pieces) ≡ true → OnOk (Leads scheme) (url_of (at_scheme scheme) pieces)
+all_lead scheme [] _ bound = inl (grind)
+all_lead scheme (static written ∷ rest) (plain, others) some_bound =
+    then_ok (url_past (at_scheme scheme) written) _ (static_follows scheme written plain)
+      λ next (end, is, bound, leads).
+    subst (λ url. OnOk (Leads scheme) (on_ok (λ it. written ++ it) (url_of url rest))) (sym is)
+      (made_ok (λ it. written ++ it) (url_of (at_scheme end) rest)
+        (all_lead end rest others (grind only (some_bound, bound))) leads)
+all_lead scheme (value its_text ∷ rest) (are, others) _ =
+    then_ok (url_place (at_scheme scheme)) _ (value_leads scheme its_text are) λ placed (end, is, bound, leads).
+    subst (λ url. OnOk (Leads scheme) (on_ok (λ it. url_written placed.0 its_text ++ it) (url_of url rest))) (sym is)
+      (made_ok (λ it. url_written placed.0 its_text ++ it) (url_of (at_scheme end) rest)
+        (all_lead end rest others (grind only bound)) leads)
+
+-- A URL that holds a value has one of the safe schemes or none, whatever the values are and wherever they stand in it,
+-- or it starts with the URL that replaces an unsafe value. This speaks of static text without a character reference.
+pub url_with_value_is_safe : (pieces : List Piece) → ArePlain pieces → has_value pieces ≡ true
+    → OnOk (λ url. (name : List ℕ) → browser_scheme url ≡ some name
+      → (is_text_of safe_names name ≡ true) ⊎ (name ≡ bytes "about")) (url_of new_url pieces)
+url_with_value_is_safe pieces plain some_value =
+    still {Good = Leads scheme-Scheme.Start} _ by_way
+      (all_lead scheme-Scheme.Start pieces plain (grind only some_value))
+  where
+    by_way : (url : List ℕ) → Leads scheme-Scheme.Start url → (name : List ℕ) → browser_scheme url ≡ some name
+        → (is_text_of safe_names name ≡ true) ⊎ (name ≡ bytes "about")
+    by_way url (inl safe) name is = inl (safe_is_known (without_breaks (trimmed url)) name safe is)
+    by_way url (inr (_, about)) name is = inr (grind only (about, is))

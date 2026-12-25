@@ -19,9 +19,10 @@ use crate::write::{write_static, write_value, Seam};
 /// The text of the `template` of `set` with `values`.
 pub fn render(set: &Linked, template: TemplateIndex, values: &Record) -> Result<String, RenderError>
     requires { specs.IsOf set.now template }
+    ensures { result ≡ specs.rendered set.now template values.now }
 {
     let mut names = BTreeMap::new();
-    for (name, value) in values.fields() {
+    for (name, value) in values.fields().iter() {
         names.insert(name.as_str(), value);
     }
     let mut render = Render { set, meter: Meter::new(set.limits()), seam: Seam::Closed };
@@ -84,6 +85,12 @@ impl Render<'_> {
     ) -> Result<(), RenderError>
         requires { specs.IsOf self.old.set.now asked × specs.CallersFit self.old.set.now (specs.callers caller) }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.template_rendered self.old.set.now nesting.left asked (specs.scope_of scope) (specs.callers caller)
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         let set = self.set;
         let mut nesting = nesting;
@@ -103,6 +110,12 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitNodes (specs.setting_at self.old.set.now frame.now.template) body.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.body_rendered self.old.set.now nesting.left (specs.around_of frame.now) body.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         for node in body {
             self.render_node(node, frame, nesting)?;
@@ -114,6 +127,13 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitsNode (specs.setting_at self.old.set.now frame.now.template) node.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.node_rendered self.old.set.now (specs.around_of frame.now) nesting.left
+                    (specs.render_inside self.old.set.now nesting) node.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         self.meter.step().map_err(|kind| self.fault(frame, node.offset, kind))?;
         // Every tag counts as open while what it stands for is rendered.
@@ -159,6 +179,13 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitsLoop (specs.setting_at self.old.set.now frame.now.template) pass.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.loop_rendered self.old.set.now (specs.around_of frame.now)
+                    (specs.render_level self.old.set.now nesting.left) offset pass.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         let list = self.evaluate(&pass.list, frame, nesting)?;
         match list {
@@ -194,6 +221,13 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitsLoop (specs.setting_at self.old.set.now frame.now.template) pass.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.pass_rendered self.old.set.now (specs.around_of frame.now)
+                    (specs.render_level self.old.set.now nesting.left) offset pass.now (specs.key_given key) item.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         self.meter.step().map_err(|kind| self.fault(frame, offset, kind))?;
         let binding = Binding { key, item: (pass.item.as_str(), item), outside: frame.scope.binding.clone() };
@@ -207,6 +241,13 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitsHole (specs.setting_at self.old.set.now frame.now.template) hole.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.block_rendered self.old.set.now (specs.around_of frame.now)
+                    (specs.render_level self.old.set.now nesting.left) hole.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         let set = self.set;
         for template in set.layouts_from(frame.asked) {
@@ -229,6 +270,13 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitsHole (specs.setting_at self.old.set.now frame.now.template) hole.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.slot_rendered self.old.set.now (specs.around_of frame.now)
+                    (specs.render_level self.old.set.now nesting.left) hole.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         if let Some(caller) = &frame.caller {
             if let Some(fill) = caller.call.fills.get(&hole.name) {
@@ -248,6 +296,13 @@ impl Render<'_> {
         requires { specs.FrameFits self.old.set.now frame.now }
         requires fits { specs.FitsCall (specs.setting_at self.old.set.now frame.now.template) call.now }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Becomes
+                (specs.component_rendered self.old.set.now (specs.around_of frame.now)
+                    (specs.render_level self.old.set.now nesting.left) call.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) result
+        }
     {
         let mut names = BTreeMap::new();
         for (name, value) in &call.arguments {
@@ -265,6 +320,12 @@ impl Render<'_> {
     ) -> Result<&'a Value, RenderError>
         requires { specs.IsOf self.old.set.now frame.now.template }
         ensures { self.new.set ≡ self.old.set }
+        ensures gives {
+            specs.Gives
+                (specs.value_in self.old.set.now (specs.around_of frame.now) nesting.left expression.now
+                    (specs.written_of self.old))
+                (specs.written_of self.new) (specs.value_or_fault result)
+        }
     {
         evaluate(expression, &frame.scope, nesting, &mut self.meter)
             .map_err(|stop: Fault| self.fault(frame, stop.offset, stop.kind))
@@ -273,7 +334,7 @@ impl Render<'_> {
     /// The nesting inside of what opens at `offset`, or a `DepthLimit` there.
     fn open(&self, frame: &Frame<'_>, nesting: Nesting, offset: usize) -> Result<Nesting, RenderError>
         requires { specs.IsOf self.now.set.now frame.now.template }
-        ensures { specs.OnOk (λ it. specs.deeper nesting ≡ Some it) result }
+        ensures { result ≡ specs.nested_at self.now.set.now frame.now.template offset nesting }
     {
         match nesting.deeper() {
             Some(inside) => Ok(inside),
@@ -284,6 +345,7 @@ impl Render<'_> {
     /// The error of `kind` at `offset` in the template that holds the nodes of `frame`.
     fn fault(&self, frame: &Frame<'_>, offset: usize, kind: RenderErrorKind) -> RenderError
         requires { specs.IsOf self.now.set.now frame.now.template }
+        ensures { result ≡ specs.render_fault self.now.set.now frame.now.template offset kind }
     {
         let template = self.set.template(frame.template);
         RenderError { position: Position::of(&template.name, &template.text, offset), kind }
