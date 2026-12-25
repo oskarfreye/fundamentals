@@ -4,7 +4,7 @@
 from Prim.Native.Nat use ℕ
 from Rattle.rattlebell__template.specs.Grammar use name_cmp, offset_of
 from Rattle.rattlebell__template.specs.Linking use Outline, called, layouts_on
-from Rattle.rattlebell__template.specs.Trees use Content, Fills, Node, Parsed, fills_in
+from Rattle.rattlebell__template.specs.Trees use Content, Fills, Node, Parsed, fills_in, fills_of
 from Rattle.rattlebell__template.specs.Values use Datum
 from Rattle.rattlebell__template.types use
     Elements, MarkupInText, UnknownBlock, UnknownSlot, error-ParseErrorKind, markup-place-TextPlace, tree-Branch,
@@ -188,9 +188,6 @@ held_in outlines read so_far (index ∷ rest) =
     let held : Option markup-place-TextPlace =
       elim (get_elem? outlines index.position) [ none ↦ none | some it ↦ read it ] in
     held_in outlines read (all_hold so_far held) rest
-
-abbrev pub fills_of : tree-Call Datum → Fills
-fills_of (tree-Call::make _ _ fills) = fills
 
 mod _ (most : ℕ) (templates : List Parsed) (outlines : List Outline) where
   abbrev pub blocks_from : (start : tree-TemplateIndex) (name : List ℕ) → Option markup-place-TextPlace

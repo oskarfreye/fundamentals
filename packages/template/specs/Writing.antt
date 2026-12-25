@@ -1,7 +1,6 @@
 -- What a render writes for a static text and for a value at its place, and what refuses it.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
-from RattleGenerated.Prelude use Err, Ok, Result
 from Rattle.rattlebell__json.specs.Writing use comma_unless, number_text, string_text
 from Rattle.rattlebell__template.specs.Escapes use escaped, html_after, json_escapes, seam_after
 from Rattle.rattlebell__template.specs.Results use and_then
@@ -13,6 +12,7 @@ from Rattle.rattlebell__template.types use
     markup-place-Place, markup-place-StaticText, meter-Meter, write-Seam
 from Rattle.rattlebell__url.specs.Percent use encoded
 from Rattle.rattlebell__url.types use Unreserved
+from RattleGenerated.Prelude use Err, Ok, Result
 from native.Bool use leb, ltb
 from native.List use length
 from package.text.TextBytes use bytes
@@ -126,13 +126,31 @@ unsafe_url = bytes "about:invalid#unsafe-url"
 abbrev pub linked_url : (url : List ℕ) → List ℕ
 linked_url url = cond (is_safe_url url) url unsafe_url
 
+-- What a value says at its place, before that is escaped for HTML.
+abbrev pub said_at : markup-place-Place → (its_text : List ℕ) → List ℕ
+said_at Url its_text = linked_url its_text
+said_at UrlPart its_text = encoded Unreserved its_text
+said_at _ its_text = its_text
+
 abbrev pub html_wrote : (html : List ℕ) → Written → Writes
 html_wrote its_html before =
     and_then (wrote its_html before.1) (λ meter. Ok (seam_past its_html before.0, meter))
 
+-- An `Html` between elements is written as it is, a value in a script as JSON, and every other one as text.
+pub data Form : Type 0 where
+  as_html : (its_html : List ℕ) → Form
+  as_json : Form
+  as_text : Form
+
+abbrev pub form_at : markup-place-Place → Datum → Form
+form_at (Text Elements) (html it) = as_html it
+form_at Json _ = as_json
+form_at _ _ = as_text
+
+abbrev pub wrote_as : Form → markup-place-Place → (left : ℕ) → Datum → Written → Writes
+wrote_as (as_html its_html) _ _ _ before = html_wrote its_html before
+wrote_as as_json _ left value before = and_then (json_wrote left value before.1) (λ meter. Ok (Closed, meter))
+wrote_as as_text place _ value before = and_then (text_of value) (λ it. text_wrote (said_at place it) before)
+
 abbrev pub value_wrote : markup-place-Place → (left : ℕ) → Datum → Written → Writes
-value_wrote (Text Elements) _ (html it) before = html_wrote it before
-value_wrote (Text _) _ value before = and_then (text_of value) (λ it. text_wrote it before)
-value_wrote Url _ value before = and_then (text_of value) (λ it. text_wrote (linked_url it) before)
-value_wrote UrlPart _ value before = and_then (text_of value) (λ it. text_wrote (encoded Unreserved it) before)
-value_wrote Json left value before = and_then (json_wrote left value before.1) (λ meter. Ok (Closed, meter))
+value_wrote place left value = wrote_as (form_at place value) place left value

@@ -16,12 +16,13 @@ from Rattle.rattlebell__template.specs.Grammar use
     read_include, read_kind, read_layout_block, read_loop_names, read_named_fill, read_nodes, read_piece_content,
     read_slot, read_static, read_tag, read_tag_end, read_template, read_template_name, read_value, with_beside,
     with_fill
-from Rattle.rattlebell__template.specs.Lemmas.Depths use
-    Follows, Sound, either_sound, expression_sound, loop_holds, made_sound, past_sound, then_sound
+from Rattle.rattlebell__template.specs.Lemmas.Depths use Follows, Sound, expression_sound, loop_holds
 from Rattle.rattlebell__template.specs.Lemmas.Grammar use arguments_are, component_content_is, kind_is
 from Rattle.rattlebell__template.specs.Lemmas.Lists use deepest_joins
+from Rattle.rattlebell__template.specs.Lemmas.Results use either_on, made_holds, past_holds, then_holds
 from Rattle.rattlebell__template.specs.Lemmas.Trees use entries_back_view
 from Rattle.rattlebell__template.specs.Loops use again, ended
+from Rattle.rattlebell__template.specs.Results use and_then
 from Rattle.rattlebell__template.specs.Tokens use
     chunk_from, chunk_past_comment, close_brace, fault_at, hash, open_brace, opening, percent, read_chunk, read_name,
     read_symbol, take_word
@@ -102,16 +103,16 @@ mod _ (setup : Setup) where
     chunk_from_sound _ [] = tt
     chunk_from_sound _ (_ ∷ []) = tt
     chunk_from_sound at (first ∷ second ∷ rest) =
-        either_sound (is_some (opening (first ∷ second ∷ rest))) _ _
-          (either_sound (eqb second open_brace) _ _ tt
-            (either_sound (eqb second percent) _ _ tt (past_comment_sound (at + 2) rest)))
+        either_on (is_some (opening (first ∷ second ∷ rest))) _ _
+          (either_on (eqb second open_brace) _ _ tt
+            (either_on (eqb second percent) _ _ tt (past_comment_sound (at + 2) rest)))
           tt
 
     past_comment_sound : (at : ℕ) (text : List ℕ) → Blames (chunk_past_comment setup.source at text)
     past_comment_sound _ [] = refl
     past_comment_sound _ (_ ∷ []) = refl
     past_comment_sound at (first ∷ second ∷ rest) =
-        either_sound (eqb first hash && eqb second close_brace) _ _ (chunk_from_sound (at + 2) rest)
+        either_on (eqb first hash && eqb second close_brace) _ _ (chunk_from_sound (at + 2) rest)
           (past_comment_sound (at + 1) (second ∷ rest))
 
   chunk_sound : (state : State) → Blames (at_cursor setup read_chunk state)
@@ -171,9 +172,9 @@ mod _ (setup : Setup) where
         → Sound setup.source.template (λ it. expression_depth it.0.0.1 ≤ level.nesting.left)
           (read_argument setup level.nesting names state)
     argument_sound names state =
-        past_sound (at_cursor setup read_name state) _ grind λ name.
-        either_sound (has_name name.0 names) _ (read_argument_value setup level.nesting name.0 name.1) refl
-          (past_sound (at_cursor setup (λ source. read_symbol source (bytes "=")) name.1) _ grind
+        past_holds (at_cursor setup read_name state) _ grind λ name.
+        either_on (has_name name.0 names) _ (read_argument_value setup level.nesting name.0 name.1) refl
+          (past_holds (at_cursor setup (λ source. read_symbol source (bytes "=")) name.1) _ grind
             λ equals. grind (expression_sound setup.source level.nesting.left equals.1.position))
 
     arguments_sound : (state : State)
@@ -218,8 +219,8 @@ mod _ (setup : Setup) where
 
     for_sound : (state : State) → Sound setup.source.template KindWithin (read_for setup inside tag state)
     for_sound state =
-        then_sound (inside tag.offset) _ (insides tag.offset) λ level (sound, less).
-        past_sound (read_loop_names setup state) _ grind λ names.
+        then_holds (inside tag.offset) _ (insides tag.offset) λ level (sound, less).
+        past_holds (read_loop_names setup state) _ grind λ names.
         by_word level sound less names (take_word setup.source (bytes "in") names.1.position)
       where
         by_word : (level : Level) → LevelSound level → level.nesting.left < left
@@ -228,23 +229,23 @@ mod _ (setup : Setup) where
         by_word _ _ _ _ (false, _) = grind
         by_word level sound less names (true, next) =
             let after : State = moved next names.1 in
-            then_sound (read_condition setup level.nesting after) _ (condition_sound level.nesting after)
+            then_holds (read_condition setup level.nesting after) _ (condition_sound level.nesting after)
               λ list list_in.
-            then_sound (read_branch setup level.nodes tag.offset list.1) _ (branch_sound level sound tag.offset list.1)
+            then_holds (read_branch setup level.nodes tag.offset list.1) _ (branch_sound level sound tag.offset list.1)
               λ body body_in.
-            then_sound (read_else setup level.nodes tag.offset body.0.1 list.1.markup body.1) _
+            then_holds (read_else setup level.nodes tag.offset body.0.1 list.1.markup body.1) _
               (else_sound level sound tag.offset body.0.1 list.1.markup body.1) λ otherwise otherwise_in.
-            past_sound (read_end setup tag otherwise.0.1 otherwise.1) _ (end_sound tag otherwise.0.1 _) λ ended.
+            past_holds (read_end setup tag otherwise.0.1 otherwise.1) _ (end_sound tag otherwise.0.1 _) λ ended.
             grind only (less, list_in, body_in, otherwise_in)
 
     piece_sound : (state : State)
         → Sound setup.source.template (λ it. nodes_depth it.0 < left) (read_piece_content setup inside tag state)
     piece_sound state =
-        then_sound (inside tag.offset) _ (insides tag.offset) λ level (sound, less).
-        past_sound (read_tag_end setup state) _ (tag_end_sound state) λ began.
-        then_sound (read_branch setup level.nodes tag.offset began.1) _ (branch_sound level sound tag.offset _)
+        then_holds (inside tag.offset) _ (insides tag.offset) λ level (sound, less).
+        past_holds (read_tag_end setup state) _ (tag_end_sound state) λ began.
+        then_holds (read_branch setup level.nodes tag.offset began.1) _ (branch_sound level sound tag.offset _)
           λ content content_in.
-        past_sound (read_end setup tag content.0.1 content.1) _ (end_sound tag content.0.1 _) λ ended.
+        past_holds (read_end setup tag content.0.1 content.1) _ (end_sound tag content.0.1 _) λ ended.
         grind only (less, content_in)
 
     hole_sound : (name : List ℕ) (place : markup-place-TextPlace) (state : State)
@@ -283,13 +284,13 @@ mod _ (setup : Setup) where
       added_sound : (offset : ℕ) (kind : Parsing (tree-NodeKind Datum))
           → Sound setup.source.template (λ it. kind_depth it.0 ≤ nesting.left) kind
           → AreNodes (added setup body offset kind)
-      added_sound offset kind sound = made_sound _ kind sound λ it within.
+      added_sound offset kind sound = made_holds _ kind sound λ it within.
           grind only (node_joins body (tree-Node::make offset it.0), stands, within)
 
       tag_node_sound : (tag : parse-Tag) (state : State)
           → AreNodes (added_or_ended setup body tag (read_kind setup inside tag state))
       tag_node_sound tag state =
-          made_sound {A = Kind × State} _ _ (kind_sound nesting.left inside insides tag state)
+          made_holds _ (read_kind setup inside tag state) (kind_sound nesting.left inside insides tag state)
             λ it. by_kind it.1 it.0
         where
           by_kind : (after : State) (kind : Kind)
@@ -308,13 +309,13 @@ mod _ (setup : Setup) where
       chunk_node_sound ((offset, cursor-Chunk.Value), next) =
           added_sound offset (read_value setup nesting offset next) (value_sound nesting offset next)
       chunk_node_sound ((offset, cursor-Chunk.Tag), next) =
-          past_sound (read_tag setup offset next) _ (tag_sound offset next) λ tag. tag_node_sound tag.0 tag.1
+          past_holds (read_tag setup offset next) _ (tag_sound offset next) λ tag. tag_node_sound tag.0 tag.1
 
     nodes_sound : (read : Body) → nodes_depth read.0 ≤ nesting.left
         → Sound setup.source.template BodyWithin (read_nodes setup nesting inside read)
     nodes_sound =
         loop_holds _ _ _ (λ read. nodes_depth read.0 ≤ nesting.left) BodyWithin refl λ read stands.
-        past_sound (at_cursor setup read_chunk read.1) _ (chunk_sound read.1) (chunk_node_sound read.0 stands)
+        past_holds (at_cursor setup read_chunk read.1) _ (chunk_sound read.1) (chunk_node_sound read.0 stands)
 
   level_with_sound : (nesting : nesting-Nesting) (inside : Inside) → InsideSound nesting.left inside
       → LevelSound (level_with setup nesting inside)
@@ -357,15 +358,18 @@ mod _ (setup : Setup) where
           blank_sound offset next (first_visible (between setup.source.text offset next.position))
       chunk_block_sound ((_, cursor-Chunk.Value), _) = refl
       chunk_block_sound ((offset, cursor-Chunk.Tag), next) =
-          made_sound {First = BlocksWithin} again _
-            (past_sound (read_tag setup offset next) _ (tag_sound offset next) λ tag. layout_block_sound tag.0 tag.1)
+          let read : Parsing Fills = and_then (read_tag setup offset next) λ tag.
+            read_layout_block setup inside tag.0 fills tag.1 in
+          let sound : Sound setup.source.template BlocksWithin read =
+            past_holds (read_tag setup offset next) _ (tag_sound offset next) λ tag. layout_block_sound tag.0 tag.1 in
+          made_holds {First = BlocksWithin} {Good = Follows BlocksWithin BlocksWithin} again read sound
             λ _ stands. stands
 
     blocks_sound : (state : Fills × State) → BlocksWithin state
         → Sound setup.source.template BlocksWithin (more_blocks setup inside state)
     blocks_sound =
         loop_holds _ _ _ BlocksWithin BlocksWithin refl λ state stands.
-        past_sound (at_cursor setup read_chunk state.1) _ (chunk_sound state.1) (chunk_block_sound state.0 stands)
+        past_holds (at_cursor setup read_chunk state.1) _ (chunk_sound state.1) (chunk_block_sound state.0 stands)
 
   extension_sound : (left : ℕ) (inside : Inside) → InsideSound left inside → (state : State)
       → Sound setup.source.template (λ it. blocks_depth (fills_in it.0.fills) ≤ left)

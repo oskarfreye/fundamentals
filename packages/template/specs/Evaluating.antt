@@ -1,17 +1,20 @@
 -- What an expression gives with the names in scope: its value or the fault that ends it, and what its steps leave of
 -- the meter. Only the contracts of private functions write the words of this.
 
-from Prim.Native.Nat use suc, zero, ℕ
+from Prim.Native.Nat use ℕ
 from Rattle.core.specs.Numbers.F64 use rounded, zero as float_zero
 from Rattle.core.specs.Traits.Cmp use
-    Equal, Greater, Less, Ordering, float_cmp, float_eq, int_cmp, partial_reversed, text_cmp, text_eq
+    Equal, Greater, Less, Ordering, bool_cmp, float_cmp, float_eq, int_cmp, is_eq, is_ge, is_gt, is_le, is_lt,
+    partial_reversed, text_eq
 from Rattle.rattlebell__json.specs.Values use as_f64, as_i64, as_u64, is_f64
 from Rattle.rattlebell__json.types use number-Number
 from Rattle.rattlebell__template.specs.Expressions use Expression, Step
-from Rattle.rattlebell__template.specs.Limits use deeper
+from Rattle.rattlebell__template.specs.Limits use descend, level_inside
+from Rattle.rattlebell__template.specs.Results use on_err
+from Rattle.rattlebell__template.specs.Sameness use same_value
 from Rattle.rattlebell__template.specs.Values use
-    Data, Datum, Field, Fields, boolean, datum, field, fields, html, kind_of, list, named, no_data, no_fields, null,
-    number, text
+    Datum, Field, boolean, datum, field, fields, fields_in, html, items_in, kind_of, list, named, no_data, no_fields,
+    null, number, text
 from Rattle.rattlebell__template.specs.Writing use stepped
 from Rattle.rattlebell__template.types use
     And, DepthLimit, Equal as IsEqual, Fallback, Greater as IsGreater, GreaterOrEqual, InvalidIndex, Less as IsLess,
@@ -25,6 +28,7 @@ from RattleIeee.Convert use to_signed
 from RattleIeee.Float use Float
 from RattleIntegers.Integer use pos, ℤ
 from RattleOwnership.References use RefValue
+from native.List use get_elem?
 from std.Bool use Bool, cond, false, not, true
 from std.List use List, [], map, ◌∷◌
 from std.Option use Option, none, some
@@ -77,10 +81,6 @@ value_of name scope = value_in name scope.passes scope.names
 
 -- ---- What a value is
 
-abbrev pub is_same_bool : (one other : Bool) → Bool
-is_same_bool true other = other
-is_same_bool false other = not other
-
 abbrev pub is_true : Datum → Bool
 is_true null = false
 is_true (boolean it) = it
@@ -127,61 +127,37 @@ compared_numbers left right = elim (integer left) [
     ]
 
 abbrev pub holds_of : tree-Comparison → Ordering → Bool
-holds_of IsEqual order = elim order [ Equal ↦ true | _ ↦ false ]
-holds_of NotEqual order = elim order [ Equal ↦ false | _ ↦ true ]
-holds_of IsLess order = elim order [ Less ↦ true | _ ↦ false ]
-holds_of LessOrEqual order = elim order [ Greater ↦ false | _ ↦ true ]
-holds_of IsGreater order = elim order [ Greater ↦ true | _ ↦ false ]
-holds_of GreaterOrEqual order = elim order [ Less ↦ false | _ ↦ true ]
+holds_of IsEqual order = is_eq order
+holds_of NotEqual order = not (is_eq order)
+holds_of IsLess order = is_lt (some order)
+holds_of LessOrEqual order = is_le (some order)
+holds_of IsGreater order = is_gt (some order)
+holds_of GreaterOrEqual order = is_ge (some order)
 
--- Whether two values that are not both numbers are equal, or `none` for two that nothing compares.
-abbrev pub are_equal : (left right : Datum) → Option Bool
-are_equal null null = some true
-are_equal null (boolean _) = some false
-are_equal null (number _) = some false
-are_equal null (text _) = some false
-are_equal null (html _) = some false
-are_equal null (list _) = some false
-are_equal null (fields _) = some false
-are_equal (boolean _) null = some false
-are_equal (number _) null = some false
-are_equal (text _) null = some false
-are_equal (html _) null = some false
-are_equal (list _) null = some false
-are_equal (fields _) null = some false
-are_equal (boolean one) (boolean other) = some (is_same_bool one other)
-are_equal (text one) (text other) = some (text_eq one other)
-are_equal _ _ = none
+-- Whether `==` takes these two, which are not both numbers: `null` goes with everything.
+abbrev pub are_comparable : (left right : Datum) → Bool
+are_comparable null _ = true
+are_comparable _ null = true
+are_comparable (boolean _) (boolean _) = true
+are_comparable (text _) (text _) = true
+are_comparable _ _ = false
 
-abbrev pub equality_holds : tree-Comparison → Option Bool → Option Bool
-equality_holds _ none = none
-equality_holds IsEqual (some equal) = some equal
-equality_holds NotEqual (some equal) = some (not equal)
-equality_holds _ (some _) = none
+abbrev pub equality_holds : tree-Comparison → (is_equal : Bool) → Option Bool
+equality_holds IsEqual is_equal = some is_equal
+equality_holds NotEqual is_equal = some (not is_equal)
+equality_holds _ _ = none
 
 -- Whether the comparison of two values holds, or `none` where the operator takes no two values of their kinds.
 abbrev pub holds : tree-Comparison → (left right : Datum) → Option Bool
 holds comparison (number left) (number right) =
     elim (compared_numbers left right) [ none ↦ none | some order ↦ some (holds_of comparison order) ]
-holds comparison left right = equality_holds comparison (are_equal left right)
+holds comparison left right =
+    cond (are_comparable left right) (equality_holds comparison (same_value left right)) none
 
 -- ---- What a value holds
 
-abbrev pub field_named : (name : List ℕ) → Fields → Option Datum
-field_named _ no_fields = none
-field_named name (field other it rest) = elim (text_cmp name other) [
-      Less ↦ none
-    | Equal ↦ some it
-    | Greater ↦ field_named name rest
-    ]
-
-abbrev pub datum_at : Data → (index : ℕ) → Option Datum
-datum_at no_data _ = none
-datum_at (datum it _) zero = some it
-datum_at (datum _ rest) (suc index) = datum_at rest index
-
 abbrev pub field_of : Datum → (name : List ℕ) → Result Datum error-RenderErrorKind
-field_of (fields all) name = elim (field_named name all) [ some it ↦ Ok it | none ↦ Err (UnknownField name) ]
+field_of (fields all) name = elim (named name (fields_in all)) [ some it ↦ Ok it | none ↦ Err (UnknownField name) ]
 field_of it _ = Err (NoFields (kind_of it))
 
 abbrev pub known_item : Option Datum → Result Datum error-RenderErrorKind
@@ -192,8 +168,8 @@ known_item (some it) = Ok it
 abbrev pub item_of : Datum → (index : Datum) → Result Datum error-RenderErrorKind
 item_of (list items) (number index) =
     cond (is_f64 index) (Err (InvalidIndex Number)) (
-    elim (as_u64 index) [ none ↦ Err UnknownIndex | some place ↦ known_item (datum_at items place) ])
-item_of (fields all) (text name) = known_item (field_named name all)
+    elim (as_u64 index) [ none ↦ Err UnknownIndex | some place ↦ known_item (get_elem? (items_in items) place) ])
+item_of (fields all) (text name) = known_item (named name (fields_in all))
 item_of (list _) index = Err (InvalidIndex (kind_of index))
 item_of (fields _) index = Err (InvalidIndex (kind_of index))
 item_of it _ = Err (NoFields (kind_of it))
@@ -204,16 +180,11 @@ item_of it _ = Err (NoFields (kind_of it))
 abbrev pub Answer : Type 0
 Answer = Result Datum evaluate-Fault × meter-Meter
 
-abbrev pub value_or_fault : {Fault : Type 0} → Result (RefValue Datum) Fault → Result Datum Fault
-value_or_fault (Ok it) = Ok it.now
-value_or_fault (Err fault) = Err fault
-
 abbrev pub fault_of : (offset : ℕ) → error-RenderErrorKind → evaluate-Fault
 fault_of offset kind = record { offset = offset; kind = kind }
 
 abbrev pub placed : (offset : ℕ) → Result Datum error-RenderErrorKind → Result Datum evaluate-Fault
-placed _ (Ok it) = Ok it
-placed offset (Err kind) = Err (fault_of offset kind)
+placed offset = on_err (fault_of offset)
 
 -- Goes on with the value, if there is one.
 abbrev pub on_value : Answer → (Datum → meter-Meter → Answer) → Answer
@@ -262,7 +233,7 @@ mod _ (inside : Inside) where
   settled settling tree-Expression-list-nil meter = (Ok (boolean (not settling)), meter)
   settled settling (tree-Expression-list-cons operand rest) meter =
       on_value (inside operand meter) λ it after.
-      cond (is_same_bool (is_true it) settling) (Ok (boolean settling), after) (settled settling rest after)
+      cond (is_eq (bool_cmp (is_true it) settling)) (Ok (boolean settling), after) (settled settling rest after)
 
   abbrev pub compared : (offset : ℕ) → tree-Comparison → (left right : Datum) → Result Datum evaluate-Fault
   compared offset comparison left right = elim (holds comparison left right) [
@@ -297,11 +268,16 @@ mod _ (inside : Inside) where
 abbrev pub too_deep : Inside
 too_deep (tree-Expression::make offset _) meter = (Err (fault_of offset DepthLimit), meter)
 
+abbrev pub opened_or_too_deep : Option Inside → Inside
+opened_or_too_deep none = too_deep
+opened_or_too_deep (some inside) = inside
+
 mod _ (scope : Scope) where
-  -- The recursion is over how much deeper an expression may nest.
+  abbrev pub level_of : (left : ℕ) → Option Inside → Inside
+  level_of _ inside = evaluated (opened_or_too_deep inside) scope
+
   unfoldable pub evaluate : (left : ℕ) → Inside
-  evaluate zero = evaluated too_deep scope
-  evaluate (suc left) = evaluated (evaluate left) scope
+  evaluate = descend level_of
 
   unfoldable pub evaluate_inside : nesting-Nesting → Inside
-  evaluate_inside nesting = elim (deeper nesting) [ none ↦ too_deep | some inner ↦ evaluate inner.left ]
+  evaluate_inside nesting = opened_or_too_deep (level_inside level_of nesting)

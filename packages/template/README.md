@@ -33,8 +33,8 @@ brings the text of each template and sends the page.
 - After an `insert` or a `with`, `get` finds the new value under its name and what it found before under every other.
 - A collected record holds what its pairs leave, set one after the other, so of a repeated name the last value stays.
 - A set that was parsed holds its texts as they were given. Each is found by its name, and no other name finds one.
-  Nothing in it is nested deeper than `max_depth`, by the count of `templates_depth` in `specs/Depths.antt`, which leaves
-  out a `fill` tag and parentheses. A `ParseError` stands in one of the templates that were given.
+  Nothing in it is nested deeper than `max_depth`, by the count of `templates_depth` in `specs/Depths.antt`, which
+  leaves out a `fill` tag and parentheses. A `ParseError` stands in one of the templates that were given.
 - A render answers no text longer than `max_output`, and takes no more steps than `max_steps`.
 - A template that was parsed in a set and holds no `{{`, `{%`, or `{#` gives its own text, whatever the values are, if
   `max_steps` is not zero and the text is not longer than `max_output`.
@@ -54,9 +54,10 @@ change with those:
   (`References.antt`). A carriage return and a U+0000 come back as something else, a line feed that starts a value right
   after a carriage return is read as one with it, and an `Html` that ends in an open character reference changes how the
   text after it is read.
-- A URL that holds a value has one of the four schemes or none, wherever the values stand in it, or it starts with the
-  URL that replaces an unsafe one (`UrlPieces.antt`). The law follows one way through the branches of a template, and
-  leaves out static text with a `&`.
+- A URL that holds a value has one of the four schemes or none, wherever the values stand in it and whichever branches
+  of the template write its parts, or the URL that replaces an unsafe one stands at its start, behind nothing but the
+  spaces and control characters a browser drops there (`UrlPieces.antt`). The law leaves out a URL whose static text
+  holds a `&`.
 
 Not proven: that the grammar, the evaluation, and the walk in `specs/` say what "The language" and "Places" say below,
 that `specs/Markup.antt`, `specs/References.antt`, and `specs/Schemes.antt` say what the standards say, and that

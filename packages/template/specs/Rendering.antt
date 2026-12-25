@@ -1,34 +1,35 @@
 -- What a render gives: the walk over the nodes of a template with values, up to the first fault. `render` is the word
 -- of the public contract; only those of private functions write the others.
 
-from Prim.Native.Nat use suc, zero, ℕ
+from Prim.Native.Nat use suc, ℕ
 from Rattle.core.specs.Text.Str use between
 from Rattle.rattlebell__json.specs.Values use of_natural
-from Rattle.rattlebell__template.specs.Evaluating use Answer, Pass, Scope, evaluate, is_true
+from Rattle.rattlebell__template.specs.Evaluating use Answer, Scope, evaluate, is_true
 from Rattle.rattlebell__template.specs.Expressions use Expression
 from Rattle.rattlebell__template.specs.Faults use position
-from Rattle.rattlebell__template.specs.Frames use Around, Calling
-from Rattle.rattlebell__template.specs.Limits use deeper
+from Rattle.rattlebell__template.specs.Frames use
+    Around, Calling, Frame, around_of, asked_for, called_from, in_pass, in_template
+from Rattle.rattlebell__template.specs.Limits use deeper, descend
 from Rattle.rattlebell__template.specs.Linking use Linked, extension_at, layouts_on, template_at
-from Rattle.rattlebell__template.specs.Results use and_then, on_ok
+from Rattle.rattlebell__template.specs.Results use Becomes, and_then, on_err, on_ok
 from Rattle.rattlebell__template.specs.Scanning use place_within
 from Rattle.rattlebell__template.specs.Tokens use Source
-from Rattle.rattlebell__template.specs.Trees use Fills, Node, Parsed, fill_of
+from Rattle.rattlebell__template.specs.Trees use Content, Node, fill_of, fills_of
 from Rattle.rattlebell__template.specs.Values use
-    Data, Datum, Field, Fields as Record, datum, field, fields, kind_of, list, no_data, no_fields, null, number, text,
-    with_field
+    Datum, Field, fields, fields_in, items_in, kind_of, list, null, number, text, with_field
 from Rattle.rattlebell__template.specs.Writing use Writes, Written, static_wrote, stepped, value_wrote
 from Rattle.rattlebell__template.types use
-    Closed, DepthLimit, Elements, NotIterable, error-RenderError, error-RenderErrorKind, limits-Limits,
-    markup-place-TextPlace, meter-Meter, nesting-Nesting, render-Render, templates-Template, tree-Branch-list,
-    tree-Branch-list-cons, tree-Branch-list-nil, tree-Branch::make, tree-Call, tree-Call::make, tree-Content,
-    tree-Expression::make, tree-Fill, tree-Fill::make, tree-Hole, tree-Hole::make, tree-Loop, tree-Loop::make,
-    tree-Node-list, tree-Node-list-back, tree-Node-list-cons, tree-Node-list-nil, tree-Node::make, tree-NodeKind,
-    tree-TemplateIndex, write-Seam
+    Closed, DepthLimit, NotIterable, error-RenderError, error-RenderErrorKind, limits-Limits, markup-place-TextPlace,
+    meter-Meter, nesting-Nesting, render-Render, templates-Template, tree-Branch-list, tree-Branch-list-cons,
+    tree-Branch-list-nil, tree-Branch::make, tree-Call, tree-Call::make, tree-Content, tree-Expression::make,
+    tree-Fill, tree-Fill::make, tree-Hole, tree-Hole::make, tree-Loop, tree-Loop::make, tree-Node-list,
+    tree-Node-list-back, tree-Node-list-cons, tree-Node-list-nil, tree-Node::make, tree-NodeKind, tree-TemplateIndex,
+    write-Seam
 from RattleGenerated.Prelude use Err, Ok, Result
 from native.Bool use eqb
+from native.List use length
 from std.Bool use cond
-from std.List use List, [], ◌∷◌
+from std.List use List, [], map, ◌∷◌
 from std.Option use Option, map as map_option, none, some
 
 -- What a part of the walk leaves, or the fault that ends the render.
@@ -63,37 +64,33 @@ list_in (tree-Loop::make _ _ it _ _) = it
 abbrev pub otherwise_in : tree-Loop Datum → tree-Node-list Datum
 otherwise_in (tree-Loop::make _ _ _ _ it) = it
 
-abbrev pub fills_of_call : tree-Call Datum → Fills
-fills_of_call (tree-Call::make _ _ it) = it
-
--- What stands around a template that is asked for.
-abbrev pub asked_for : tree-TemplateIndex → Scope → List Calling → Around
-asked_for index scope callers = record {
-  asked = index;
-  template = index;
-  scope = scope;
-  callers = callers;
-  place = Elements;
-}
-
 -- The fill of the innermost component for a hole of this name, and what stands around it: what stands around the tag of
 -- the component, but the place of the hole.
 abbrev pub given_fill : (name : List ℕ) → markup-place-TextPlace → List Calling
     → Option (Around × tree-Node-list Datum)
 given_fill _ _ [] = none
 given_fill name place (it ∷ rest) =
-    let around : Around = record {
-      asked = it.asked;
-      template = it.template;
-      scope = it.scope;
-      callers = rest;
-      place = place;
-    } in
-    map_option (λ fill. (around, fill_body fill)) (fill_of name (fills_of_call it.call))
+    let around : Around = record { spot = it.spot; callers = rest; place = place } in
+    map_option (λ fill. (around, fill_body fill)) (fill_of name (fills_of it.call))
 
 -- The name for the index or the key of an item, if the loop asks for it, and its value.
 abbrev pub key_with : tree-Loop Datum → Datum → Option Field
 key_with (tree-Loop::make key _ _ _ _) it = map_option (λ name. (name, it)) key
+
+-- The passes of a loop over this value, each the value for its index or key and its item, or `none` for a value that is
+-- no list. `null` counts as an empty one.
+abbrev pub numbered : (index : ℕ) → List Datum → List (Datum × Datum)
+numbered _ [] = []
+numbered index (it ∷ rest) = (number (of_natural index), it) ∷ numbered (suc index) rest
+
+abbrev pub by_name : List Field → List (Datum × Datum)
+by_name = map λ (it : Field). (text it.0, it.1)
+
+abbrev pub passes_over : Datum → Option (List (Datum × Datum))
+passes_over null = some []
+passes_over (list items) = some (numbered 0 (items_in items))
+passes_over (fields all) = some (by_name (fields_in all))
+passes_over _ = none
 
 mod _ (set : Linked) where
   abbrev pub source_at : tree-TemplateIndex → Source
@@ -111,8 +108,7 @@ mod _ (set : Linked) where
   -- A fault of what stands at this offset of the template.
   abbrev pub located : {A : Type 0} → tree-TemplateIndex → (offset : ℕ) → Result A error-RenderErrorKind
       → Result A error-RenderError
-  located _ _ (Ok it) = Ok it
-  located index offset (Err kind) = Err (render_fault index offset kind)
+  located index offset = on_err (render_fault index offset)
 
   abbrev pub nested_at : tree-TemplateIndex → (offset : ℕ) → nesting-Nesting → Result nesting-Nesting error-RenderError
   nested_at index offset nesting =
@@ -137,14 +133,14 @@ mod _ (set : Linked) where
     -- What an expression gives, and the meter behind it.
     abbrev pub answered_in : write-Seam → Answer → Result (Datum × Written) error-RenderError
     answered_in seam (Ok it, meter) = Ok (it, (seam, meter))
-    answered_in _ (Err fault, _) = Err (render_fault around.template fault.offset fault.kind)
+    answered_in _ (Err fault, _) = Err (render_fault around.spot.template fault.offset fault.kind)
 
     abbrev pub value_in : (left : ℕ) → Expression → Written → Result (Datum × Written) error-RenderError
-    value_in left expression before = answered_in before.0 (evaluate around.scope left expression before.1)
+    value_in left expression before = answered_in before.0 (evaluate around.spot.scope left expression before.1)
 
     -- What a tag at this offset stands for, one level deeper.
     abbrev pub opened_at : Option Level → (offset : ℕ) → (Level → Rendered) → Rendered
-    opened_at none offset _ = Err (render_fault around.template offset DepthLimit)
+    opened_at none offset _ = Err (render_fault around.spot.template offset DepthLimit)
     opened_at (some level) _ go = go level
 
     mod _ (level : Level) where
@@ -158,64 +154,44 @@ mod _ (set : Linked) where
       -- A pass of the loop at `offset`: a step, and its body with the names of the pass.
       abbrev pub pass_rendered : (offset : ℕ) → tree-Loop Datum → (key : Option Field) → Datum → Written → Rendered
       pass_rendered offset (tree-Loop::make _ name _ body _) key it before =
-          let pass : Pass = record { key = key; item = (name, it) } in
-          let scope : Scope = record { names = around.scope.names; passes = pass ∷ around.scope.passes } in
-          and_then (located around.template offset (stepped_in before)) (level.body (record {
-              asked = around.asked;
-              template = around.template;
-              scope = scope;
-              callers = around.callers;
-              place = around.place;
-            }) body)
+          and_then (located around.spot.template offset (stepped_in before))
+            (level.body (in_pass (record { key = key; item = (name, it) }) around) body)
 
       mod _ (offset : ℕ) (loop : tree-Loop Datum) where
-        abbrev pub items_rendered : (index : ℕ) → Data → Written → Rendered
-        items_rendered _ no_data before = Ok before
-        items_rendered index (datum it rest) before =
-            and_then (pass_rendered offset loop (key_with loop (number (of_natural index))) it before)
-              (items_rendered (suc index) rest)
-
-        abbrev pub fields_rendered : Record → Written → Rendered
-        fields_rendered no_fields before = Ok before
-        fields_rendered (field name it rest) before =
-            and_then (pass_rendered offset loop (key_with loop (text name)) it before) (fields_rendered rest)
+        abbrev pub each_rendered : List (Datum × Datum) → Written → Rendered
+        each_rendered [] before = Ok before
+        each_rendered (pass ∷ rest) before =
+            and_then (pass_rendered offset loop (key_with loop pass.0) pass.1 before) (each_rendered rest)
 
         -- A loop over nothing renders what its `else` holds.
         abbrev pub passes_rendered : Datum → Written → Rendered
-        passes_rendered null before = level.body around (otherwise_in loop) before
-        passes_rendered (list no_data) before = level.body around (otherwise_in loop) before
-        passes_rendered (list (datum it rest)) before = items_rendered 0 (datum it rest) before
-        passes_rendered (fields no_fields) before = level.body around (otherwise_in loop) before
-        passes_rendered (fields (field name it rest)) before = fields_rendered (field name it rest) before
-        passes_rendered it _ =
-            Err (render_fault around.template (offset_of (list_in loop)) (NotIterable (kind_of it)))
+        passes_rendered it before = elim (passes_over it) [
+              none ↦ Err (render_fault around.spot.template (offset_of (list_in loop)) (NotIterable (kind_of it)))
+            | some all ↦ cond (eqb (length all) 0) (level.body around (otherwise_in loop) before)
+                (each_rendered all before)
+            ]
 
         abbrev pub loop_rendered : Written → Rendered
         loop_rendered before =
             and_then (value_in level.left (list_in loop) before) λ it. passes_rendered it.0 it.1
 
-      -- A block renders the fill of its name that is nearest to the template that was asked for, or else what it
-      -- holds itself.
+      -- What fills a hole, or else what the hole itself holds.
+      abbrev pub filled : (fallback : tree-Node-list Datum) → Option (Around × tree-Node-list Datum) → Written
+          → Rendered
+      filled fallback none = level.body around fallback
+      filled _ (some it) = level.body it.0 it.1
+
+      -- A block renders the fill of its name that is nearest to the template that was asked for.
       abbrev pub block_rendered : tree-Hole Datum → Written → Rendered
-      block_rendered (tree-Hole::make name place fallback) before =
-          elim (nearest_fill name around.template (layouts_on set.limits.max_depth set.templates around.asked)) [
-            none ↦ level.body around fallback before
-          | some found ↦ level.body (record {
-                asked = around.asked;
-                template = found.0;
-                scope = around.scope;
-                callers = around.callers;
-                place = place;
-              }) found.1 before
-          ]
+      block_rendered (tree-Hole::make name place fallback) =
+          filled fallback (map_option (λ found. (in_template found.0 place around, found.1))
+            (nearest_fill name around.spot.template
+              (layouts_on set.limits.max_depth set.templates around.spot.asked)))
 
       -- A slot renders the fill of its name that the innermost component holds, which sees the names around that
-      -- component, or else what it holds itself.
+      -- component.
       abbrev pub slot_rendered : tree-Hole Datum → Written → Rendered
-      slot_rendered (tree-Hole::make name place fallback) before = elim (given_fill name place around.callers) [
-            none ↦ level.body around fallback before
-          | some found ↦ level.body found.0 found.1 before
-          ]
+      slot_rendered (tree-Hole::make name place fallback) = filled fallback (given_fill name place around.callers)
 
       -- The values of the arguments, by their names.
       abbrev pub arguments_given : List (List ℕ × Expression) → List Field → Written
@@ -228,23 +204,17 @@ mod _ (set : Linked) where
       -- The template of a component sees its arguments alone.
       abbrev pub component_rendered : tree-Call Datum → Written → Rendered
       component_rendered (tree-Call::make template arguments fills) before =
-          let calling : Calling = record {
-            call = tree-Call::make template arguments fills;
-            asked = around.asked;
-            template = around.template;
-            scope = around.scope;
-            place = around.place;
-          } in
+          let callers = called_from (tree-Call::make template arguments fills) around in
           and_then (arguments_given arguments [] before) λ it.
-          level.outermost (asked_for template (record { names = it.0; passes = [] }) (calling ∷ around.callers)) it.1
+          level.outermost (asked_for template (record { names = it.0; passes = [] }) callers) it.1
 
     mod _ (left : ℕ) (inside : Option Level) where
       abbrev pub kind_rendered : (offset : ℕ) → tree-NodeKind Datum → Written → Rendered
-      kind_rendered offset (tree-NodeKind.Static end traits) before = located around.template offset
-          (static_wrote (between (source_at around.template).text offset end) traits before)
+      kind_rendered offset (tree-NodeKind.Static end traits) before = located around.spot.template offset
+          (static_wrote (between (source_at around.spot.template).text offset end) traits before)
       kind_rendered _ (tree-NodeKind.Value value place) before =
           and_then (value_in left value before) λ it.
-          located around.template (offset_of value) (value_wrote (place_within place around.place) left it.0 it.1)
+          located around.spot.template (offset_of value) (value_wrote (place_within place around.place) left it.0 it.1)
       kind_rendered offset (tree-NodeKind.If branches otherwise) before =
           opened_at inside offset λ level. branches_rendered level branches otherwise before
       kind_rendered offset (tree-NodeKind.For loop) before =
@@ -254,43 +224,40 @@ mod _ (set : Linked) where
       kind_rendered offset (tree-NodeKind.Slot hole) before =
           opened_at inside offset λ level. slot_rendered level hole before
       kind_rendered offset (tree-NodeKind.Include template) before =
-          opened_at inside offset λ level. level.outermost (asked_for template around.scope []) before
+          opened_at inside offset λ level. level.outermost (asked_for template around.spot.scope []) before
       kind_rendered offset (tree-NodeKind.Component call) before =
           opened_at inside offset λ level. component_rendered level call before
 
       -- Each node takes a step.
       abbrev pub node_rendered : Node → Written → Rendered
       node_rendered (tree-Node::make offset kind) before =
-          and_then (located around.template offset (stepped_in before)) (kind_rendered offset kind)
+          and_then (located around.spot.template offset (stepped_in before)) (kind_rendered offset kind)
 
       abbrev pub nodes_rendered : tree-Node-list Datum → Written → Rendered
       nodes_rendered tree-Node-list-nil before = Ok before
       nodes_rendered (tree-Node-list-cons node rest) before = and_then (node_rendered node before) (nodes_rendered rest)
 
-      abbrev pub content_rendered : Option Parsed → Written → Rendered
-      content_rendered none before = Ok before
-      content_rendered (some it) before = elim it.content [
-            tree-Content.Page body ↦ nodes_rendered (tree-Node-list-back Datum body) before
-          | tree-Content.Extension extension ↦ opened_at inside extension.offset λ level. level.outermost (record {
-                asked = around.asked;
-                template = extension.layout;
-                scope = around.scope;
-                callers = around.callers;
-                place = around.place;
-              }) before
+      abbrev pub content_rendered : Content → Written → Rendered
+      content_rendered (tree-Content.Page body) before = nodes_rendered (tree-Node-list-back Datum body) before
+      content_rendered (tree-Content.Extension extension) before =
+          opened_at inside extension.offset λ level.
+              level.outermost (in_template extension.layout around.place around) before
+
+      abbrev pub outermost_rendered : Written → Rendered
+      outermost_rendered before = elim (template_at set around.spot.template) [
+            none ↦ Ok before
+          | some it ↦ content_rendered it.content before
           ]
 
   abbrev pub level_with : (left : ℕ) → Option Level → Level
   level_with left inside = record {
     left = left;
     body = λ around. nodes_rendered around left inside;
-    outermost = λ around. content_rendered around left inside (template_at set around.template);
+    outermost = λ around. outermost_rendered around left inside;
   }
 
-  -- The recursion is over how much deeper the walk may nest.
   unfoldable pub level : (left : ℕ) → Level
-  level zero = level_with zero none
-  level (suc left) = level_with (suc left) (some (level left))
+  level = descend level_with
 
   abbrev pub inside_of : nesting-Nesting → Option Level
   inside_of nesting = map_option (λ inner. level inner.left) (deeper nesting)
@@ -322,3 +289,15 @@ render template = rendered template.templates.now.linked template.index
 abbrev pub steps_taken : templates-Template Datum → List Field → Result ℕ error-RenderError
 steps_taken template values =
     on_ok (λ written. written.1.steps) (walked template.templates.now.linked template.index values)
+
+-- ---- What a function of the render does
+
+-- What a part of the render leaves behind `old`, where its walk gives `due`.
+abbrev pub Renders : (due : Linked → Written → Rendered) (old new : render-Render Datum)
+    → Result (Unit {0}) error-RenderError → Type 0
+Renders due old new result = Becomes (due old.set.now (written_of old)) (written_of new) result
+
+-- The same of a part that stands in a frame at this nesting.
+abbrev pub RendersIn : (due : Linked → Around → Level → Written → Rendered) → Frame → nesting-Nesting
+    → (old new : render-Render Datum) → Result (Unit {0}) error-RenderError → Type 0
+RendersIn due frame nesting = Renders λ set. due set (around_of frame) (level set nesting.left)

@@ -7,14 +7,14 @@ from Rattle.core.specs.Traits.Cmp use text_cmp
 from Rattle.core.specs.Traits.Iterator.Counted use IsExact
 use Rattle.rattlebell__template.crate.given as given
 from Rattle.rattlebell__template.specs.Evaluating use scope_of
-from Rattle.rattlebell__template.specs.Frames use around_of, callers, setting_at
+from Rattle.rattlebell__template.specs.Frames use around_of, asked_for, callers, setting_at
 from Rattle.rattlebell__template.specs.Lemmas.Sizes use size_at
 from Rattle.rattlebell__template.specs.Linking use IsOf, layouts_on, to_come
 from Rattle.rattlebell__template.specs.Rendering use
-    arguments_given, asked_for, body_rendered, branches_rendered, fields_rendered, items_rendered, level, name_of,
-    nearest_fill, written_of
+    arguments_given, body_rendered, branches_rendered, by_name, each_rendered, level, name_of, nearest_fill, numbered,
+    written_of
 from Rattle.rattlebell__template.specs.Trees use FitBranches, FitNodes, Node
-from Rattle.rattlebell__template.specs.Values use Datum, data_of, fields_of
+from Rattle.rattlebell__template.specs.Values use Datum
 from Rattle.rattlebell__template.types use nesting-Nesting, tree-Branch, tree-Branch-list-back, tree-Node-list-back
 from Rattle.std.specs.Collections.BTree use Ascends, both_now
 from native.List use length
@@ -106,18 +106,18 @@ render-impl-Render-run_loop = record {
       let set = now.args.self.old.set.now in
       let left = now.index-iterator in
       let rendered =
-        items_rendered set (around_of now.frame.now) (level set now.nesting.left) now.offset now.pass.now in
+        each_rendered set (around_of now.frame.now) (level set now.nesting.left) now.offset now.pass.now in
       (now.self.old.set ≡ now.args.self.old.set)
       × (left.count + length left.source ≡ length now.items.now)
-      × (rendered 0 (data_of now.items.now) (written_of now.self-initial.old)
-        ≡ rendered left.count (data_of left.source) (written_of now.self.old));
+      × (rendered (numbered 0 now.items.now) (written_of now.self-initial.old)
+        ≡ rendered (numbered left.count left.source) (written_of now.self.old));
   loop-name = λ now.
       let set = now.args.self.old.set.now in
       let rendered =
-        fields_rendered set (around_of now.frame.now) (level set now.nesting.left) now.offset now.pass.now in
+        each_rendered set (around_of now.frame.now) (level set now.nesting.left) now.offset now.pass.now in
       (now.self.old.set ≡ now.args.self.old.set) × IsExact now.name-iterator
-      × (rendered (fields_of now.record.now) (written_of now.self-initial.old)
-        ≡ rendered (fields_of now.name-iterator.left) (written_of now.self.old));
+      × (rendered (by_name now.record.now) (written_of now.self-initial.old)
+        ≡ rendered (by_name now.name-iterator.left) (written_of now.self.old));
 }
 
 abbrev pub render-impl-Render-render_block {𝓁} : given.render-impl-Render-render_block-given {𝓁, _}

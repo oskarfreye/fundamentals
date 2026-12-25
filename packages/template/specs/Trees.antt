@@ -6,12 +6,12 @@ from Rattle.core.specs.Text.Str use IsRange
 from Rattle.core.specs.Traits.Cmp use text_cmp
 from Rattle.rattlebell__template.specs.Values use Datum
 from Rattle.rattlebell__template.types use
-    tree-Branch, tree-Branch::make, tree-Branch-list, tree-Branch-list-back, tree-Branch-list-cons,
-    tree-Branch-list-nil, tree-Call, tree-Call::make, tree-Content, tree-Extension, tree-Fill, tree-Fill::make,
-    tree-Fills, tree-Fills::make, tree-Fills-pair, tree-Fills-pair-list, tree-Fills-pair-list-back,
-    tree-Fills-pair-list-cons, tree-Fills-pair-list-nil, tree-Fills-pair-list-view, tree-Fills-pair-make, tree-Hole,
-    tree-Hole::make, tree-Loop, tree-Loop::make, tree-Node, tree-Node::make, tree-Node-list, tree-Node-list-back,
-    tree-Node-list-cons, tree-Node-list-nil, tree-NodeKind, tree-Parsed
+    tree-Branch, tree-Branch-list, tree-Branch-list-back, tree-Branch-list-cons, tree-Branch-list-nil,
+    tree-Branch::make, tree-Call, tree-Call::make, tree-Content, tree-Extension, tree-Fill, tree-Fill::make,
+    tree-Fills, tree-Fills-pair, tree-Fills-pair-list, tree-Fills-pair-list-back, tree-Fills-pair-list-cons,
+    tree-Fills-pair-list-nil, tree-Fills-pair-list-view, tree-Fills-pair-make, tree-Fills::make, tree-Hole,
+    tree-Hole::make, tree-Loop, tree-Loop::make, tree-Node, tree-Node-list, tree-Node-list-back, tree-Node-list-cons,
+    tree-Node-list-nil, tree-Node::make, tree-NodeKind, tree-Parsed
 from Rattle.std.specs.Collections.BTree use lookup
 from native.List use get_elem?
 from std.List use List
@@ -45,6 +45,9 @@ fill_of name (tree-Fills::make entries places) =
       | none ↦ none
       | some place ↦ elim (get_elem? all place) [ none ↦ none | some it ↦ some it.1 ]
     ]
+
+abbrev pub fills_of : tree-Call Datum → Fills
+fills_of (tree-Call::make _ _ fills) = fills
 
 -- What the parts of a tree refer to: the text of their template, and how many templates its set has.
 pub record Setting : Type 0 where

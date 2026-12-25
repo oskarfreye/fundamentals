@@ -7,13 +7,12 @@ from Rattle.rattlebell__template.crate.needs use
     value-Record-impl-Drop-drop-drop-value-fields-ends-goal, value-Value-impl-Clone-clone-clone-in-List-ends-goal,
     value-Value-impl-Drop-drop-drop-value-field-0-ends-goal
 from Rattle.rattlebell__template.specs.Lemmas.Values use
-    added_at_end, count_is_length, data_differ_by_length, field_smaller, fields_count_is_length,
-    fields_differ_by_length, item_smaller
+    added_at_end, data_differ_by_length, field_smaller, fields_are, fields_differ_by_length, item_smaller, items_are
 from native.List use drop_of_length-le
 from std.List use append-nil, append_assoc
 
 pub ruleset value-default_tactic = (auto, drop_at, drop_of_length-le, append-nil, append_assoc, data_differ_by_length,
-    fields_differ_by_length, count_is_length, fields_count_is_length, item_smaller, field_smaller, added_at_end)
+    fields_differ_by_length, items_are, fields_are, item_smaller, field_smaller, added_at_end)
 
 pub value-Value-impl-Drop-drop-drop-value-field-0-ends {𝓁} :
     value-Value-impl-Drop-drop-drop-value-field-0-ends-goal {𝓁}

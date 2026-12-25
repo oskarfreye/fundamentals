@@ -59,6 +59,14 @@ kind_text Record = bytes "a record"
 abbrev pub Field : Type 0
 Field = List ℕ × Datum
 
+abbrev pub items_in : Data → List Datum
+items_in no_data = []
+items_in (datum it rest) = it ∷ items_in rest
+
+abbrev pub fields_in : Fields → List Field
+fields_in no_fields = []
+fields_in (field name it rest) = (name, it) ∷ fields_in rest
+
 abbrev pub data_of : List Datum → Data
 data_of [] = no_data
 data_of (it ∷ rest) = datum it (data_of rest)
@@ -84,14 +92,6 @@ with_field name it all = inserted text_cmp all (name, it)
 -- What collecting one pair does to a record.
 abbrev pub AddsField : (before : List Field) (pair : Field) (wants_more : Bool) (after : List Field) → Type 0
 AddsField before pair wants_more after = (after ≡ with_field pair.0 pair.1 before) × (wants_more ≡ true)
-
-abbrev pub count : Data → ℕ
-count no_data = 0
-count (datum _ rest) = suc (count rest)
-
-abbrev pub count_fields : Fields → ℕ
-count_fields no_fields = 0
-count_fields (field _ _ rest) = suc (count_fields rest)
 
 -- How deep a value nests. One that holds no value has depth 0.
 abbrev mutual

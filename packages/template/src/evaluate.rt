@@ -88,7 +88,7 @@ pub fn evaluate<'a>(
     meter: &mut Meter,
 ) -> Result<&'a Value, Fault>
     ensures {
-        (specs.value_or_fault result, meter.new)
+        (specs.on_ok specs.now result, meter.new)
         ≡ specs.evaluate (specs.scope_of scope.now) nesting.left expression.now meter.old
     }
 {
@@ -166,7 +166,7 @@ fn evaluate_nested<'a>(
     meter: &mut Meter,
 ) -> Result<&'a Value, Fault>
     ensures {
-        (specs.value_or_fault result, meter.new)
+        (specs.on_ok specs.now result, meter.new)
         ≡ specs.evaluate_inside (specs.scope_of scope.now) nesting expression.now meter.old
     }
 {
@@ -185,7 +185,7 @@ fn look_up<'a>(
     meter: &mut Meter,
 ) -> Result<&'a Value, Fault>
     ensures {
-        (specs.value_or_fault result, meter.new)
+        (specs.on_ok specs.now result, meter.new)
         ≡ specs.looked_up (specs.evaluate_inside (specs.scope_of scope.now) nesting) value.now step.now meter.old
     }
 {
@@ -197,7 +197,7 @@ fn look_up<'a>(
 }
 
 fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, RenderErrorKind>
-    ensures { specs.value_or_fault result ≡ specs.field_of value.now name.now }
+    ensures { specs.on_ok specs.now result ≡ specs.field_of value.now name.now }
 {
     match value {
         Value::Record(record) => match record.get(name) {
@@ -209,7 +209,7 @@ fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, RenderErrorKind>
 }
 
 fn item<'a>(value: &'a Value, index: &Value) -> Result<&'a Value, RenderErrorKind>
-    ensures { specs.value_or_fault result ≡ specs.item_of value.now index.now }
+    ensures { specs.on_ok specs.now result ≡ specs.item_of value.now index.now }
 {
     let found = match (value, index) {
         (Value::List(items), Value::Number(number)) if !number.is_f64() => match number.as_u64() {

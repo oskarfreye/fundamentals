@@ -2,9 +2,10 @@ from RattleGenerated.Prelude use ThisTarget
 mod Evaluate ⦃this_target : ThisTarget⦄ where
 use Rattle.rattlebell__template.crate.given as given
 from Rattle.rattlebell__template.specs.Evaluating use
-    Answer, evaluate_inside, first_present, followed, passes, scope_of, settled, value_in, value_or_fault
+    Answer, evaluate_inside, first_present, followed, passes, scope_of, settled, value_in
 from Rattle.rattlebell__template.specs.Expressions use Expression
 from Rattle.rattlebell__template.specs.Lemmas.Sizes use size_at
+from Rattle.rattlebell__template.specs.Results use on_ok
 from Rattle.rattlebell__template.specs.Values use Datum, null
 from Rattle.rattlebell__template.types use meter-Meter, tree-Expression-list-back, tree-Step-list-back
 from RattleGenerated.Prelude use Ok
@@ -34,7 +35,7 @@ evaluate-evaluate = record {
       let present : List Expression → Answer → Answer = λ operands last.
           first_present (evaluate_inside (scope_of now.scope.now) now.nesting)
             (tree-Expression-list-back Datum operands) last in
-      present now.operand-iterator (value_or_fault now.last, now.meter.old)
+      present now.operand-iterator (on_ok (λ it. it.now) now.last, now.meter.old)
       ≡ present now.operands.now (Ok null, now.meter-initial.old);
   loop-operand-2 = λ now.
       let settle : List Expression → meter-Meter → Answer = λ operands.
