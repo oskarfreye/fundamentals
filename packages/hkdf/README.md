@@ -34,6 +34,7 @@ the keys are hard to guess, which rests on the hash function; the text `Display`
 - `Rattle.rattlebell__hkdf.specs` holds the words of the contracts: `extract`, `block`, `blocks`, and `expand` over a
   hash function `hash` with blocks of `size` bytes, and `IsLength`, the lengths an output may have.
   `HoldsKey H-Digest hash key state` says that `state` holds the pseudorandom key `key`.
+  `Reads H-Output-AsSlice output bytes` says that whatever `as_ref` reads of the digest `output` is `bytes`.
 - `extract` and `from_pseudorandom_key` ask for two facts of the hash function, which `HoldsKey` then carries to every
   later call: `Computes H-Digest hash`, which `computes` of `Rattle.rattlebell__hmac.specs.Lemmas.Laws` proves for the
   functions of `@rattlebell/sha2`, and `IsEquality H-Clone.is_clone` of `Rattle.core.specs.Traits.Clone`, which the

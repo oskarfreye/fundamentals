@@ -3,7 +3,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌
 from Rattle.rattlebell__hkdf.crate.given use hkdf-impl-Hkdf-H-expand-given
-from Rattle.rattlebell__hkdf.specs use HoldsKey, block, blocks
+from Rattle.rattlebell__hkdf.specs use HoldsKey, Reads, block, blocks
 from native.List use length, take
 from std.List use [], List
 from std.Option use none, some
@@ -19,10 +19,7 @@ hkdf-impl-Hkdf-H-expand generics = record {
         → let size = generics.H-Digest.BLOCK_LEN in
           (now.output ≡ take now.length (blocks hash size key now.info.now now.number))
           × elim now.previous [
-            | some output ↦
-                (read : List ℕ)
-                → generics.H-Output-AsSlice.as_ref_gives output read
-                → read ≡ block hash size key now.info.now now.number
+            | some output ↦ Reads generics.H-Output-AsSlice output (block hash size key now.info.now now.number)
             | none ↦ block hash size key now.info.now now.number ≡ []
             ]);
   loop-output-measure = λ now. 255 - now.number;
