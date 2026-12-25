@@ -90,8 +90,8 @@ are what the log of the build says.
   as `tests/src/x509/limbo_certificates.rt` does.
 - **A derive of a lawful trait for a type that recurs through a generic type** other than `Box`, `Vec`, and `Option`,
   such as a `Value` that holds an `Entries<Value>`: "proofs can't derive this for a type that recurs through more than
-  `Box`, `Vec`, `Option`, arrays and pairs". Let the type hold a `Vec` of its own, as `Record` in
-  `packages/template/src/value.rt` does, since rule 2 takes no impl by hand.
+  `Box`, `Vec`, `Option`, arrays and pairs". Let the type hold a `Vec` of its own, as `Object` in
+  `packages/json/src/object.rt` does.
 - **`include_str!`**: "`include_str!` needs a UTF-8 file inside the folder of the crate's root", also where the file
   stands there. Keep the text in the source, as the rows `tests/src/vectors.rt` reads.
 
