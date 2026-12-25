@@ -18,15 +18,36 @@ brings the text of each template and sends the page.
   `{}`. Of a name it quotes, the contract leaves open which characters past ASCII are escaped.
 - `==` holds exactly for the same value, equal values hash alike, and a clone is the same value. Two sets of templates
   are compared by their names, texts, and limits alone, and hashed by them.
+- The scanner, which follows the HTML, and the writer do exactly what `specs/Scanning.antt` and `specs/Writing.antt`
+  say: which place a value stands in, which places are refused, and what is written for a value at its place.
 
 `lemmas/Laws.antt` holds what follows for the proofs of a caller. Import it from
 `Rattle.rattlebell__template.specs.Lemmas.Laws`:
 
 - After an `insert` or a `with`, `get` finds the new value under its name and what it found before under every other.
 - A collected record holds what its pairs leave, set one after the other, so of a repeated name the last value stays.
+- The text of a value that is no `Html` holds no `<`, `>`, `"`, or `'` once it is escaped for HTML, and the JSON of a
+  value holds no `<`, `>`, or `&`.
+- A value that is a whole URL has one of the four schemes or none, or it leads nowhere. After the start of a URL it is
+  one component, which decodes to the text of the value.
 
-Not proven: what `parse`, `Templates::get`, and `render` answer, and with it how a value is escaped, which is tested;
-the text of `Debug`; any text for a hole with options such as `{:>60}`; and that the memory and the stack suffice.
+Two more laws speak of the private types of the scanner and the writer, so they stand in files of `lemmas/` that may
+change with those:
+
+- The scanner lets a value stand only where a browser is in a state of its place, by the tokenizer of the HTML standard,
+  and after the value the browser is in that state again, whatever the value holds (`Scanner.antt`, `Places.antt`,
+  `Joins.antt`, `Statics.antt`). Only an `Html` has to end between elements itself. The law leaves out `plaintext`, what
+  stands in an `svg` or a `math`, and a `noscript` with scripting, as "What the escaping does not cover" says.
+- A browser reads the text of a value that is no `Html` back as it was, also right after a static `&` or a `<pre>`
+  (`References.antt`). A carriage return and a U+0000 come back as something else, a line feed that starts a value right
+  after a carriage return is read as one with it, and an `Html` that ends in an open character reference changes how the
+  text after it is read.
+
+Not proven: what `parse`, `Templates::get`, and `render` answer, so also that they hand every text and value to the
+scanner and the writer, which is tested; that `specs/Markup.antt`, `specs/References.antt`, and `specs/Schemes.antt` say
+what the standards say, and that `url_names` in `specs/Scanning.antt` lists the attributes that hold a URL, both of
+which a reader has to compare; the text of `Debug`; any text for a hole with options such as `{:>60}`; and that the
+memory and the stack suffice.
 
 ## Example
 
