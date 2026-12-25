@@ -4,7 +4,34 @@ JSON text to values and back: RFC 8259. `parse` takes exactly the grammar of the
 line, and column of the first fault; the writers give compact or indented text that parses back to the same value. Bad
 input is an `Err`, never a panic, and no function does IO.
 
-Built without proofs so far: its functions are partial, so a `#[total]` caller cannot call them yet.
+## What is proven
+
+`bell check` proves these claims, which the contracts in `src/` state in the words of `specs/`:
+
+- Every function is total: none panics and each ends, so a `#[total]` caller can call them.
+- `parse` and `parse_with` return exactly what `specs/Reading.antt` computes for the text and the limit: the value, or
+  the first fault with its kind, offset, line, and column. That spec is a machine over the bytes, written from the RFC.
+- `to_string` and `to_pretty_string` return exactly the text of `specs/Writing.antt`. `Display` of `Number`,
+  `ErrorKind`, and `ParseError`, and `Debug` of `Number`, write exactly their text for a plain hole such as `{}`.
+- Each accessor of `Value`, `Number`, and `Object` returns exactly the part it names, `Object::iter` gives every member
+  in order, and `insert` sets the one member and answers the value that its key had.
+- `==` holds exactly for the same value, equal values hash alike, and a clone is the same value.
+
+`lemmas/Laws.antt` holds what follows for the proofs of a caller. Import it from
+`Rattle.rattlebell__json.specs.Lemmas.Laws`:
+
+- Compact and indented text of a valid value parses back to that value, if the limit allows its depth.
+- A parsed value is valid and nests no deeper than the limit. A value that `from`, `from_f64`, and `insert` build of
+  valid parts is valid too. A valid value holds numbers within their form, and no object in it repeats a key.
+- After an `insert` a lookup finds the new value under its key and what it found before under every other.
+- The offset of an error lies inside the text or at its end, and its line counts the line feeds before it.
+- Which texts give a kind of error, and where: a text that ends early, a missing value or key, content after the value,
+  a leading zero, a raw control byte, a lone surrogate, a repeated key, and a nesting past the limit. The other five
+  kinds have no law here.
+
+Not proven: that `specs/Reading.antt` says what the RFC says, which a reader has to compare; the text that `Debug`
+writes for a `Value` or an `Object`; any text for a hole with options such as `{:>60}`; and that the memory and the
+stack suffice.
 
 ## Example
 
@@ -63,11 +90,12 @@ assert_eq!(
 
 ## Lawful traits
 
-`Value`, `Number`, and `Object` derive the lawful `Eq` and `Hash`, and no `Ord`: an order of float bits is no order of
-numbers, so the package leaves it out by choice; the compiler does not refuse it. `Number` holds a float by its bits, so
-its equality is that of the bits: two numbers are equal when they have the same form and the same value, so `1` and
-`1.0` differ, and so do `0.0` and `-0.0`. Two objects are equal when they hold the same members in the same order.
-`ParseError`, `ErrorKind`, and `Limits` derive the lawful `Eq`, `Ord`, and `Hash`.
+`Value`, `Number`, and `Object` have the lawful `Eq` and `Hash`, and no `Ord`: an order of float bits is no order of
+numbers, so the package leaves it out by choice; the compiler does not refuse it. `Number` derives the two; `Value` and
+`Object` hold each other, for which the compiler proves no derived law, so the package writes theirs and proves it.
+`Number` holds a float by its bits, so its equality is that of the bits: two numbers are equal when they have the same
+form and the same value, so `1` and `1.0` differ, and so do `0.0` and `-0.0`. Two objects are equal when they hold the
+same members in the same order. `ParseError`, `ErrorKind`, and `Limits` derive the lawful `Eq`, `Ord`, and `Hash`.
 
 ## License
 
