@@ -18,7 +18,7 @@ from Rattle.rattlebell__redis.types use
     Subscription, Transaction, TransactionOpen, UnexpectedReply, Waiting, connection-Connection,
     connection-ConnectionError, connection-Pending, connection-Phase, connection-SendError, decode-Frame,
     error-ServerError, event-Event, event-RequestId, options-Options, options-Protocol, reply-Reply,
-    reply-Reply-list-view, script-Script, subscription-Notice, subscription-SubscriptionKind
+    reply-Reply-list-view, script-Script, subscription-Notice, subscription-SubscriptionKind, transaction-Progress
 from RattleGenerated.Prelude use Err, Ok, Result, ThisTarget
 from RattleLanguage.Options use any, bind, find, only_if
 from RattleOwnership.References use RefValue
@@ -216,6 +216,14 @@ abbrev pub is_no_script : reply-Reply → Bool
 is_no_script (reply-Reply.Error error) = same_bytes error.code (bytes "NOSCRIPT")
 is_no_script _ = false
 
+-- A transaction, which `it` no longer holds, has come this far.
+abbrev pub progressed : event-RequestId → Option transaction-Progress → Connection → Coming
+progressed id (some (Waiting next)) it = goes_on_as (record it { queue = Transaction id next ∷ it.queue })
+progressed id (some (Ended execution)) it = tells (Executed id execution) it
+progressed id (some (LeftOpen execution error)) it =
+    tells (Executed id execution) (failed_connection (TransactionOpen error) it)
+progressed _ none it = fails_with (unexpected_frame it)
+
 -- `reply` answers the request `oldest`, which `it` no longer holds. The source of a script that the server does not
 -- hold is sent as the newest command.
 abbrev pub answer : (oldest : Waiter) → reply-Reply → Connection → Coming
@@ -224,12 +232,7 @@ answer (Script id by_source) reply it =
     cond (is_no_script reply)
       (goes_on_as (record (written (sent by_source) it) { queue = it.queue ++ [ connection-Pending.Command id ] }))
       (tells (event-Event.Reply id reply) it)
-answer (Transaction id gathering) reply it = elim (progress gathering reply) [
-  | some (Waiting next) ↦ goes_on_as (record it { queue = Transaction id next ∷ it.queue })
-  | some (Ended execution) ↦ tells (Executed id execution) it
-  | some (LeftOpen execution error) ↦ tells (Executed id execution) (failed_connection (TransactionOpen error) it)
-  | none ↦ fails_with (unexpected_frame it)
-]
+answer (Transaction id gathering) reply it = progressed id (progress gathering reply) it
 answer (Subscription id _ _) reply it = elim reply [
   | reply-Reply.Error error ↦ tells (event-Event.Reply id (reply-Reply.Error error)) it
   | _ ↦ fails_with (unexpected_frame it)
@@ -364,15 +367,16 @@ mod _ ⦃this_target : ThisTarget⦄ where
   FrameStep before outcome after =
       (read : Read) × (here : Connection) × ReadsFrame before read here × AfterReading read here outcome after
 
+  abbrev pub NextAfter : (failed : Option connection-ConnectionError) (ready : Option event-Event)
+      → (before : Connection) → Outcome → (after : Connection) → Type 0
+  NextAfter (some error) _ before outcome after = (outcome ≡ Err error) × (after ≡ before)
+  NextAfter none (some event) before outcome after =
+      (outcome ≡ Ok (some event)) × (after ≡ record before { ready = none })
+  NextAfter none none before outcome after = Runs FrameStep before outcome after
+
   -- A connection that ended answers its error again. Else the event that was ready comes first, and then the frames.
   abbrev pub NextEvent : (before : Connection) → Outcome → (after : Connection) → Type 0
-  NextEvent before outcome after = elim (ended before.phase) [
-    | some error ↦ (outcome ≡ Err error) × (after ≡ before)
-    | none ↦ elim before.ready [
-      | some event ↦ (outcome ≡ Ok (some event)) × (after ≡ record before { ready = none })
-      | none ↦ Runs FrameStep before outcome after
-    ]
-  ]
+  NextEvent before outcome after = NextAfter (ended before.phase) before.ready before outcome after
 
 -- Each byte is handed out once.
 abbrev pub take_output : Connection → List ℕ × Connection
