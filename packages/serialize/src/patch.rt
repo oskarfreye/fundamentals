@@ -2,9 +2,11 @@
 
 use std::lang::rust::native::{Eq, Hash, Ord, PartialEq, PartialOrd};
 
+use rattlebell__json::Value;
+
 use crate::error::{Error, ErrorKind};
 use crate::sink::{Serialize, Sink};
-use crate::source::{Deserialize, Source};
+use crate::source::{read_by, Deserialize, Source};
 
 /// A field of a partial update, which tells a field that is not there from one that is null.
 ///
@@ -22,6 +24,10 @@ pub enum Patch<T> {
 }
 
 impl<T: Serialize> Serialize for Patch<T> {
+    ghost tree = { specs.patch_tree T-Serialize.tree };
+    ghost is_missing_gives = { λ patch answer. answer ≡ specs.patch_omits patch };
+    ghost omits = { λ patch. Some (specs.patch_omits patch) };
+
     fn serialize<K: Sink>(&self, sink: &mut K) -> Result<(), Error> {
         match self {
             Patch::Missing => Err(Error::new(ErrorKind::Missing)),
@@ -33,17 +39,24 @@ impl<T: Serialize> Serialize for Patch<T> {
     fn is_missing(&self) -> bool {
         matches!(self, Patch::Missing)
     }
+
+    fn __is_missing(&self) -> bool {
+        self.is_missing()
+    }
+}
+
+macro_rules! read_patch {
+    ($type:tt $source:ident $method:ident) => {
+        match Option::<T>::$method($source)? {
+            None => Ok(Patch::Null),
+            Some(value) => Ok(Patch::Value(value)),
+        }
+    };
 }
 
 impl<T: Deserialize> Deserialize for Patch<T> {
-    fn deserialize<S: Source>(source: S) -> Result<Patch<T>, Error> {
-        if source.is_null() {
-            return Ok(Patch::Null);
-        }
-        Ok(Patch::Value(T::deserialize(source)?))
-    }
+    ghost read = { specs.patch_read T-Deserialize.read };
+    ghost missing_gives = { λ answer. answer ≡ Some types.Missing };
 
-    fn missing() -> Option<Patch<T>> {
-        Some(Patch::Missing)
-    }
+    read_by! { read_patch -> [Patch<T>], else Some(Patch::Missing) }
 }
